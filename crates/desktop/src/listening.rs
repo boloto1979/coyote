@@ -11,6 +11,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::playback::{self, Control, Ending, Progress};
+use crate::recordings::Recordings;
 use crate::{AppReader, assistant, news};
 
 const CHANGED: &str = "listening-changed";
@@ -61,23 +62,32 @@ impl Session {
 
 pub struct Listening {
     storyteller: Storyteller<WebArticles, Claude, PiperVoice>,
+    recordings: Recordings,
     session: Mutex<Session>,
 }
 
 impl Listening {
-    pub fn new() -> Result<Self, FeedError> {
+    pub fn new(recordings: Recordings) -> Result<Self, FeedError> {
         Ok(Self {
             storyteller: Storyteller::new(
                 WebArticles::new(Limits::default())?,
                 assistant::installed(),
                 PiperVoice::new(voice_dir()),
             ),
+            recordings,
             session: Mutex::default(),
         })
     }
 
     pub fn status(&self) -> Option<Status> {
         self.session().status.clone()
+    }
+
+    pub fn is_about(&self, article_id: i64) -> bool {
+        self.session()
+            .status
+            .as_ref()
+            .is_some_and(|status| status.article_id == article_id)
     }
 
     pub fn start(&self, app: &AppHandle, article: Article) {
@@ -107,7 +117,11 @@ impl Listening {
         self.stop_when(app, |_| true);
     }
 
-    pub fn stop_unless_listed(&self, app: &AppHandle, articles: &[Article]) {
+    pub fn follow_list(&self, app: &AppHandle, articles: &[Article]) {
+        let listed = articles.iter().map(|article| article.id);
+        if let Err(error) = self.recordings.keep_only(listed) {
+            eprintln!("old recordings not removed: {error}");
+        }
         self.stop_when(app, |status| {
             articles
                 .iter()
@@ -121,6 +135,17 @@ impl Listening {
             session.end();
             emit(app, CHANGED, &session.status);
         }
+    }
+
+    async fn recording(&self, article: &Article) -> Result<Vec<u8>, ListenError> {
+        if let Some(audio) = self.recordings.find(article.id) {
+            return Ok(audio);
+        }
+        let audio = self.storyteller.tell(&article.title, &article.link).await?;
+        if let Err(error) = self.recordings.save(article.id, &audio) {
+            eprintln!("recording not saved: {error}");
+        }
+        Ok(audio)
     }
 
     fn attach(&self, id: u64) -> Option<Receiver<Control>> {
@@ -166,11 +191,7 @@ impl Listening {
 
 async fn prepare(app: AppHandle, id: u64, article: Article) {
     let listening = app.state::<Listening>();
-    match listening
-        .storyteller
-        .tell(&article.title, &article.link)
-        .await
-    {
+    match listening.recording(&article).await {
         Ok(audio) => {
             if let Some(controls) = listening.attach(id) {
                 let app = app.clone();

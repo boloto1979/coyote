@@ -10,6 +10,7 @@ mod news;
 mod notification;
 mod playback;
 mod preferences;
+mod recordings;
 mod sound;
 mod translation;
 mod tray;
@@ -25,6 +26,7 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use crate::assets::Assets;
 use crate::listening::Listening;
+use crate::recordings::Recordings;
 use crate::translation::Translation;
 use crate::window::Dismissal;
 
@@ -88,7 +90,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let has_news = !reader.unread()?.is_empty();
     let language = Language::resolve(reader.settings()?.language);
     app.manage(reader);
-    app.manage(Listening::new()?);
+    app.manage(Listening::new(Recordings::new(data_dir.join("audio")))?);
     app.manage(Translation::default());
 
     app.manage(Dismissal::default());

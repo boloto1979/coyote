@@ -29,11 +29,19 @@ pub async fn dismiss(app: AppHandle, reader: State<'_, AppReader>, id: i64) -> C
 }
 
 #[tauri::command]
-pub async fn open(app: AppHandle, reader: State<'_, AppReader>, id: i64) -> CommandResult<()> {
+pub async fn open(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    listening: State<'_, Listening>,
+    id: i64,
+) -> CommandResult<()> {
     let article = reader.article(id).map_err(code)?;
     app.opener()
         .open_url(article.link, None::<&str>)
         .map_err(|_| "open_failed".to_owned())?;
+    if listening.is_about(id) {
+        return Ok(());
+    }
     reader.mark(id, ArticleState::Opened).map_err(code)?;
     news::changed(&app).await.map_err(code)
 }

@@ -17,7 +17,7 @@ pub async fn refresh(app: &AppHandle) -> Result<RefreshReport, Error> {
 
 pub async fn changed(app: &AppHandle) -> Result<(), Error> {
     let articles = app.state::<AppReader>().unread()?;
-    app.state::<Listening>().stop_unless_listed(app, &articles);
+    app.state::<Listening>().follow_list(app, &articles);
     if let Some(tray) = app.try_state::<TrayHandle>() {
         tray.set_has_news(!articles.is_empty()).await;
     }
