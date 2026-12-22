@@ -1,0 +1,89 @@
+use std::future::Future;
+
+use thiserror::Error;
+
+use crate::error::FeedError;
+
+const MAX_CHARACTERS: usize = 40_000;
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ListenError {
+    #[error("site blocked reading")]
+    Blocked,
+    #[error("page has no readable text")]
+    NoText,
+    #[error("page unavailable: {0}")]
+    Page(FeedError),
+    #[error("AI program not found")]
+    NarratorMissing,
+    #[error("AI session missing or expired")]
+    NarratorLogin,
+    #[error("AI usage limit reached")]
+    NarratorLimit,
+    #[error("AI failed: {0}")]
+    NarratorFailed(String),
+    #[error("voice not installed")]
+    VoiceMissing,
+    #[error("voice failed: {0}")]
+    VoiceFailed(String),
+    #[error("audio playback failed: {0}")]
+    Playback(String),
+}
+
+impl ListenError {
+    pub fn to_code(&self) -> String {
+        match self {
+            Self::Blocked => "blocked".into(),
+            Self::NoText => "no_text".into(),
+            Self::Page(error) => error.to_code(),
+            Self::NarratorMissing => "narrator_missing".into(),
+            Self::NarratorLogin => "narrator_login".into(),
+            Self::NarratorLimit => "narrator_limit".into(),
+            Self::NarratorFailed(_) => "narrator_failed".into(),
+            Self::VoiceMissing => "voice_missing".into(),
+            Self::VoiceFailed(_) => "voice_failed".into(),
+            Self::Playback(_) => "playback_failed".into(),
+        }
+    }
+}
+
+pub trait ArticleSource: Send + Sync {
+    fn text(&self, link: &str) -> impl Future<Output = Result<String, ListenError>> + Send;
+}
+
+pub trait Narrator: Send + Sync {
+    fn script(
+        &self,
+        title: &str,
+        text: &str,
+    ) -> impl Future<Output = Result<String, ListenError>> + Send;
+}
+
+pub trait Voice: Send + Sync {
+    fn speak(&self, script: &str) -> impl Future<Output = Result<Vec<u8>, ListenError>> + Send;
+}
+
+pub struct Storyteller<A, N, V> {
+    articles: A,
+    narrator: N,
+    voice: V,
+}
+
+impl<A: ArticleSource, N: Narrator, V: Voice> Storyteller<A, N, V> {
+    pub fn new(articles: A, narrator: N, voice: V) -> Self {
+        Self {
+            articles,
+            narrator,
+            voice,
+        }
+    }
+
+    pub async fn tell(&self, title: &str, link: &str) -> Result<Vec<u8>, ListenError> {
+        let mut text = self.articles.text(link).await?;
+        if let Some((end, _)) = text.char_indices().nth(MAX_CHARACTERS) {
+            text.truncate(end);
+        }
+        let script = self.narrator.script(title, &text).await?;
+        self.voice.speak(&script).await
+    }
+}

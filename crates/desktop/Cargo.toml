@@ -1,0 +1,36 @@
+[package]
+name = "app-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+app-core.workspace = true
+app-feeds.workspace = true
+app-narrator.workspace = true
+app-store.workspace = true
+app-voice.workspace = true
+chrono.workspace = true
+dirs = "7.0.0"
+futures.workspace = true
+gtk = "0.18"
+gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
+ksni = "0.3.9"
+notify-rust = "4.19.1"
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "wav"] }
+serde.workspace = true
+tauri = { version = "2", features = ["wry"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tokio.workspace = true
+zbus = "5"
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dev-dependencies]
+serde_json = "1.0.157"

@@ -1,0 +1,27 @@
+use app_core::{Error, RefreshReport};
+use chrono::Local;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::AppReader;
+use crate::listening::Listening;
+use crate::tray::TrayHandle;
+
+const CHANGED: &str = "news-changed";
+
+pub async fn refresh(app: &AppHandle) -> Result<RefreshReport, Error> {
+    let report = app.state::<AppReader>().refresh(&Local::now()).await?;
+    changed(app).await?;
+    Ok(report)
+}
+
+pub async fn changed(app: &AppHandle) -> Result<(), Error> {
+    let articles = app.state::<AppReader>().unread()?;
+    app.state::<Listening>().stop_unless_listed(app, &articles);
+    if let Some(tray) = app.try_state::<TrayHandle>() {
+        tray.set_has_news(!articles.is_empty()).await;
+    }
+    if let Err(error) = app.emit(CHANGED, ()) {
+        eprintln!("event not delivered: {error}");
+    }
+    Ok(())
+}

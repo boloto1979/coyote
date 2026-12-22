@@ -1,0 +1,5 @@
+/target
+node_modules
+dist
+crates/desktop/gen
+Coyote_spec

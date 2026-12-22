@@ -1,0 +1,18 @@
+[package]
+name = "app-narrator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+app-core.workspace = true
+serde_json = "1.0.157"
+app-process.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio.workspace = true
+
+[lints]
+workspace = true

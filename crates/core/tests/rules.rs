@@ -1,0 +1,279 @@
+#![allow(clippy::unwrap_used)]
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use app_core::{
+    ArticleState, CheckOutcome, EditionDay, Error, FeedEntry, FeedError, FeedSource, FetchedFeed,
+    NewSite, Reader, RefreshReport, Schedule,
+};
+use app_store::SqliteStore;
+use chrono::{DateTime, FixedOffset, TimeDelta};
+
+type Outcome = Result<FetchedFeed, FeedError>;
+
+#[derive(Default)]
+struct FakeFeeds(Mutex<HashMap<String, Outcome>>);
+
+impl FakeFeeds {
+    fn set(&self, url: &str, keys: impl IntoIterator<Item = usize>) {
+        let entries = keys
+            .into_iter()
+            .map(|key| FeedEntry {
+                key: key.to_string(),
+                title: format!("{url} {key}"),
+                link: format!("https://{url}/{key}"),
+                published_at: None,
+            })
+            .collect();
+        let feed = FetchedFeed {
+            site: NewSite {
+                name: url.into(),
+                feed_url: url.into(),
+                icon_url: None,
+            },
+            entries,
+        };
+        self.0.lock().unwrap().insert(url.into(), Ok(feed));
+    }
+
+    fn fail(&self, url: &str, error: FeedError) {
+        self.0.lock().unwrap().insert(url.into(), Err(error));
+    }
+}
+
+impl FeedSource for &FakeFeeds {
+    async fn discover(&self, address: &str) -> Outcome {
+        self.fetch(address).await
+    }
+
+    async fn fetch(&self, feed_url: &str) -> Outcome {
+        self.0.lock().unwrap()[feed_url].clone()
+    }
+}
+
+fn at(moment: &str) -> DateTime<FixedOffset> {
+    DateTime::parse_from_rfc3339(&format!("{moment}:00-03:00")).unwrap()
+}
+
+fn reader(feeds: &FakeFeeds) -> Reader<&FakeFeeds, SqliteStore> {
+    Reader::new(feeds, SqliteStore::in_memory().unwrap())
+}
+
+fn titles(reader: &Reader<&FakeFeeds, SqliteStore>) -> Vec<String> {
+    reader
+        .unread()
+        .unwrap()
+        .into_iter()
+        .map(|article| article.title)
+        .collect()
+}
+
+fn completed(added: usize) -> RefreshReport {
+    RefreshReport {
+        outcome: CheckOutcome::Completed,
+        added,
+    }
+}
+
+#[test]
+fn day_starts_at_five() {
+    let before = EditionDay::of(&at("2026-12-22T04:59"));
+    let after = EditionDay::of(&at("2026-12-22T05:00"));
+    assert_eq!(before.to_string(), "2026-12-21");
+    assert_eq!(after.to_string(), "2026-12-22");
+}
+
+#[tokio::test]
+async fn takes_ten_per_site_in_feed_order() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", 1..=12);
+    let reader = reader(&feeds);
+    let now = at("2026-12-22T08:00");
+    reader.add_site("a", &now).await.unwrap();
+
+    let expected: Vec<_> = (1..=10).map(|key| format!("a {key}")).collect();
+    assert_eq!(titles(&reader), expected);
+
+    feeds.set("a", 20..=25);
+    assert_eq!(reader.refresh(&now).await.unwrap(), completed(0));
+}
+
+#[tokio::test]
+async fn old_entries_never_surface_as_news() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", 1..=30);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+
+    let report = reader.refresh(&at("2026-12-23T08:00")).await.unwrap();
+    assert_eq!(report, completed(0));
+}
+
+#[tokio::test]
+async fn daily_limit_is_shared_between_sites() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    for site in ["a", "b", "c", "d", "e"] {
+        feeds.set(site, []);
+        reader
+            .add_site(site, &at("2026-12-21T08:00"))
+            .await
+            .unwrap();
+        feeds.set(site, 1..=10);
+    }
+
+    let report = reader.refresh(&at("2026-12-22T08:00")).await.unwrap();
+    assert_eq!(report, completed(30));
+    for site in ["a", "b", "c", "d", "e"] {
+        let count = titles(&reader)
+            .iter()
+            .filter(|title| title.starts_with(site))
+            .count();
+        assert_eq!(count, 6);
+    }
+}
+
+#[tokio::test]
+async fn unread_leave_only_when_new_ones_arrive() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1, 2]);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+
+    reader.refresh(&at("2026-12-23T08:00")).await.unwrap();
+    assert_eq!(titles(&reader), ["a 1", "a 2"]);
+
+    feeds.set("a", [3, 1, 2]);
+    reader.refresh(&at("2026-12-24T08:00")).await.unwrap();
+    assert_eq!(titles(&reader), ["a 3"]);
+}
+
+#[tokio::test]
+async fn dismissed_article_does_not_return() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1, 2]);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+    let dismissed = reader.unread().unwrap()[0].id;
+    reader.mark(dismissed, ArticleState::Dismissed).unwrap();
+
+    reader.refresh(&at("2026-12-23T08:00")).await.unwrap();
+    assert_eq!(titles(&reader), ["a 2"]);
+}
+
+#[tokio::test]
+async fn notifies_once_per_day() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1]);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+    feeds.set("a", [2, 1]);
+
+    let morning = at("2026-12-23T08:00");
+    let report = reader.refresh(&morning).await.unwrap();
+    assert!(reader.should_notify(&report, &morning).unwrap());
+    reader.confirm_notified(&morning).unwrap();
+
+    feeds.set("a", [3, 2, 1]);
+    let afternoon = at("2026-12-23T15:00");
+    let report = reader.refresh(&afternoon).await.unwrap();
+    assert_eq!(report, completed(1));
+    assert!(!reader.should_notify(&report, &afternoon).unwrap());
+
+    let quiet = at("2026-12-24T08:00");
+    let report = reader.refresh(&quiet).await.unwrap();
+    assert!(!reader.should_notify(&report, &quiet).unwrap());
+}
+
+#[tokio::test]
+async fn offline_keeps_list_and_hides_error() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1]);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+    feeds.fail("a", FeedError::Unreachable);
+
+    let report = reader.refresh(&at("2026-12-23T08:00")).await.unwrap();
+    assert_eq!(report.outcome, CheckOutcome::Offline);
+    assert_eq!(titles(&reader), ["a 1"]);
+    assert_eq!(reader.sites().unwrap()[0].last_error, None);
+}
+
+#[tokio::test]
+async fn broken_site_does_not_affect_others() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    for site in ["a", "b"] {
+        feeds.set(site, []);
+        reader
+            .add_site(site, &at("2026-12-22T08:00"))
+            .await
+            .unwrap();
+    }
+    feeds.fail("a", FeedError::Status(500));
+    feeds.set("b", [1]);
+
+    let now = at("2026-12-23T08:00");
+    assert_eq!(reader.refresh(&now).await.unwrap(), completed(1));
+    let sites = reader.sites().unwrap();
+    assert_eq!(sites[0].last_error, Some(FeedError::Status(500)));
+    assert_eq!(sites[1].last_error, None);
+
+    feeds.set("a", []);
+    reader.refresh(&now).await.unwrap();
+    assert_eq!(reader.sites().unwrap()[0].last_error, None);
+}
+
+#[tokio::test]
+async fn duplicate_and_missing_are_rejected() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1]);
+    let reader = reader(&feeds);
+    let now = at("2026-12-22T08:00");
+    let site = reader.add_site("a", &now).await.unwrap();
+
+    assert!(matches!(
+        reader.add_site("a", &now).await,
+        Err(Error::DuplicateSite)
+    ));
+    reader.remove_site(site.id).unwrap();
+    assert!(titles(&reader).is_empty());
+    assert!(matches!(reader.remove_site(site.id), Err(Error::NotFound)));
+    assert!(matches!(
+        reader.mark(99, ArticleState::Opened),
+        Err(Error::NotFound)
+    ));
+}
+
+#[test]
+fn schedule_covers_boot_offline_quiet_day_and_turnover() {
+    let morning = at("2026-12-22T08:00");
+    let today = EditionDay::of(&morning);
+    let mut schedule = Schedule::default();
+    assert!(schedule.is_due(&morning, None));
+    assert!(!schedule.is_due(&morning, Some(today)));
+
+    schedule.record(&morning, CheckOutcome::Offline);
+    assert!(!schedule.is_due(&(morning + TimeDelta::seconds(59)), None));
+    assert!(schedule.is_due(&(morning + TimeDelta::seconds(60)), None));
+
+    schedule.record(&morning, CheckOutcome::Completed);
+    assert!(!schedule.is_due(&(morning + TimeDelta::minutes(59)), None));
+    assert!(schedule.is_due(&(morning + TimeDelta::minutes(60)), None));
+
+    schedule.record(&at("2026-12-23T04:50"), CheckOutcome::Completed);
+    assert!(!schedule.is_due(&at("2026-12-23T04:59"), Some(today)));
+    assert!(schedule.is_due(&at("2026-12-23T05:00"), Some(today)));
+}
+
+#[test]
+fn sound_starts_on_and_can_be_turned_off() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    assert!(reader.sound_enabled().unwrap());
+    reader.set_sound_enabled(false).unwrap();
+    assert!(!reader.sound_enabled().unwrap());
+    reader.set_sound_enabled(true).unwrap();
+    assert!(reader.sound_enabled().unwrap());
+}

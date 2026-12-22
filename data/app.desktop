@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Coyote
+Comment=Novidades dos sites que você escolheu
+Exec=coyote
+Icon=io.github.boloto1979.Coyote
+Terminal=false
+Categories=Network;News;

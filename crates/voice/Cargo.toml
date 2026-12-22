@@ -1,0 +1,17 @@
+[package]
+name = "app-voice"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+app-core.workspace = true
+app-process.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio.workspace = true
+
+[lints]
+workspace = true

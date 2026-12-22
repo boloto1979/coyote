@@ -1,0 +1,33 @@
+use std::future::Future;
+
+use crate::day::EditionDay;
+use crate::error::{FeedError, StoreError};
+use crate::model::{Article, ArticleState, FetchedFeed, NewArticle, NewSite, Site};
+
+pub trait FeedSource: Send + Sync {
+    fn discover(
+        &self,
+        address: &str,
+    ) -> impl Future<Output = Result<FetchedFeed, FeedError>> + Send;
+
+    fn fetch(&self, feed_url: &str) -> impl Future<Output = Result<FetchedFeed, FeedError>> + Send;
+}
+
+pub trait Repository: Send + Sync {
+    fn sites(&self) -> Result<Vec<Site>, StoreError>;
+    fn insert_site(&self, site: &NewSite) -> Result<Option<Site>, StoreError>;
+    fn remove_site(&self, id: i64) -> Result<bool, StoreError>;
+    fn set_site_error(&self, id: i64, error: Option<&FeedError>) -> Result<(), StoreError>;
+
+    fn is_known(&self, site_id: i64, key: &str) -> Result<bool, StoreError>;
+    fn count_on(&self, day: EditionDay) -> Result<Vec<(i64, usize)>, StoreError>;
+    fn publish(&self, day: EditionDay, articles: &[NewArticle]) -> Result<(), StoreError>;
+    fn unread(&self) -> Result<Vec<Article>, StoreError>;
+    fn article(&self, id: i64) -> Result<Option<Article>, StoreError>;
+    fn set_article_state(&self, id: i64, state: ArticleState) -> Result<bool, StoreError>;
+
+    fn last_notified_day(&self) -> Result<Option<EditionDay>, StoreError>;
+    fn set_last_notified_day(&self, day: EditionDay) -> Result<(), StoreError>;
+    fn sound_enabled(&self) -> Result<bool, StoreError>;
+    fn set_sound_enabled(&self, enabled: bool) -> Result<(), StoreError>;
+}

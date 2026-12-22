@@ -1,0 +1,145 @@
+use app_core::{Article, ArticleState, CheckOutcome, Error, Site};
+use chrono::Local;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::appearance::{self, Appearance};
+use crate::listening::{Listening, Status};
+use crate::{AppReader, autostart, news, window};
+
+type CommandResult<T> = Result<T, String>;
+
+#[derive(Serialize)]
+pub struct Settings {
+    sound: bool,
+    autostart: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingKey {
+    Sound,
+    Autostart,
+}
+
+fn code(error: Error) -> String {
+    error.to_code()
+}
+
+#[tauri::command]
+pub fn articles(reader: State<'_, AppReader>) -> CommandResult<Vec<Article>> {
+    reader.unread().map_err(code)
+}
+
+#[tauri::command]
+pub async fn dismiss(app: AppHandle, reader: State<'_, AppReader>, id: i64) -> CommandResult<()> {
+    reader.mark(id, ArticleState::Dismissed).map_err(code)?;
+    news::changed(&app).await.map_err(code)
+}
+
+#[tauri::command]
+pub async fn open(app: AppHandle, reader: State<'_, AppReader>, id: i64) -> CommandResult<()> {
+    let article = reader.article(id).map_err(code)?;
+    app.opener()
+        .open_url(article.link, None::<&str>)
+        .map_err(|_| "open_failed".to_owned())?;
+    reader.mark(id, ArticleState::Opened).map_err(code)?;
+    news::changed(&app).await.map_err(code)
+}
+
+#[tauri::command]
+pub async fn refresh(app: AppHandle) -> CommandResult<()> {
+    match news::refresh(&app).await.map_err(code)?.outcome {
+        CheckOutcome::Completed => Ok(()),
+        CheckOutcome::Offline => Err("offline".into()),
+    }
+}
+
+#[tauri::command]
+pub fn sites(reader: State<'_, AppReader>) -> CommandResult<Vec<Site>> {
+    reader.sites().map_err(code)
+}
+
+#[tauri::command]
+pub async fn add_site(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    address: String,
+) -> CommandResult<Site> {
+    let site = reader
+        .add_site(&address, &Local::now())
+        .await
+        .map_err(code)?;
+    news::changed(&app).await.map_err(code)?;
+    Ok(site)
+}
+
+#[tauri::command]
+pub async fn remove_site(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    id: i64,
+) -> CommandResult<()> {
+    reader.remove_site(id).map_err(code)?;
+    news::changed(&app).await.map_err(code)
+}
+
+#[tauri::command]
+pub async fn appearance() -> Appearance {
+    let reading = tauri::async_runtime::spawn_blocking(appearance::read).await;
+    reading.ok().and_then(Result::ok).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn listening(listening: State<'_, Listening>) -> Option<Status> {
+    listening.status()
+}
+
+#[tauri::command]
+pub fn listen(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    listening: State<'_, Listening>,
+    id: i64,
+) -> CommandResult<()> {
+    listening.start(&app, reader.article(id).map_err(code)?);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn toggle_pause(listening: State<'_, Listening>) {
+    listening.toggle_pause();
+}
+
+#[tauri::command]
+pub fn stop_listening(app: AppHandle, listening: State<'_, Listening>) {
+    listening.stop(&app);
+}
+
+#[tauri::command]
+pub fn settings(reader: State<'_, AppReader>) -> CommandResult<Settings> {
+    Ok(Settings {
+        sound: reader.sound_enabled().map_err(code)?,
+        autostart: autostart::is_enabled(),
+    })
+}
+
+#[tauri::command]
+pub fn set_setting(
+    reader: State<'_, AppReader>,
+    key: SettingKey,
+    enabled: bool,
+) -> CommandResult<()> {
+    match key {
+        SettingKey::Sound => reader.set_sound_enabled(enabled).map_err(code),
+        SettingKey::Autostart => {
+            autostart::set_enabled(enabled).map_err(|_| "autostart_failed".to_owned())
+        }
+    }
+}
+
+#[tauri::command]
+pub fn hide(app: AppHandle) {
+    window::hide(&app);
+}

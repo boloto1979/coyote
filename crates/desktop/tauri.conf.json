@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Coyote",
+  "identifier": "io.github.boloto1979.Coyote",
+  "build": { "frontendDist": "../../ui/dist" },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https: http:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": true, "targets": ["deb"], "icon": ["../../assets/images/coyote-icone-1024.png"] }
+}
