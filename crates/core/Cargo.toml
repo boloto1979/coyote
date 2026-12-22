@@ -13,6 +13,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 app-store.workspace = true
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 tokio.workspace = true
 
 [lints]

@@ -60,7 +60,7 @@ async fn main() -> Result<()> {
             let report = reader.refresh(&Local::now()).await?;
             match report.outcome {
                 CheckOutcome::Offline => println!("sem internet"),
-                CheckOutcome::Completed => println!("{} novidades", report.added),
+                _ => println!("{} novidades", report.added),
             }
         }
         Command::List => {

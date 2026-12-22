@@ -49,8 +49,8 @@ pub async fn open(
 #[tauri::command]
 pub async fn refresh(app: AppHandle) -> CommandResult<()> {
     match news::refresh(&app).await.map_err(code)?.outcome {
-        CheckOutcome::Completed => Ok(()),
         CheckOutcome::Offline => Err("offline".into()),
+        _ => Ok(()),
     }
 }
 

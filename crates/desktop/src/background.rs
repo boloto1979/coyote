@@ -28,17 +28,24 @@ async fn tick(app: &AppHandle, schedule: &mut Schedule) -> Result<(), Error> {
         return Ok(());
     }
 
-    let report = news::refresh(app).await?;
-    schedule.record(&now, report.outcome);
-    if reader.should_notify(&report, &now)? {
-        let settings = reader.settings()?;
-        if settings.notification
-            && let Err(error) = notification::send(app.clone(), report.added, settings).await
-        {
-            eprintln!("notification failed: {error}");
-            return Ok(());
-        }
-        reader.confirm_notified(&now)?;
+    let outcome = if schedule.only_notice_is_missing(&now) {
+        CheckOutcome::Completed
+    } else {
+        news::refresh(app).await?.outcome
+    };
+    schedule.record(&now, outcome);
+
+    let pending = reader.pending_notice(&now)?;
+    if pending == 0 {
+        return Ok(());
     }
-    Ok(())
+    let settings = reader.settings()?;
+    if settings.notification
+        && let Err(error) = notification::send(app.clone(), pending, settings).await
+    {
+        eprintln!("notification failed: {error}");
+        schedule.record(&now, CheckOutcome::NoticeFailed);
+        return Ok(());
+    }
+    reader.confirm_notified(&now)
 }

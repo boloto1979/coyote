@@ -23,7 +23,15 @@ pub trait Repository: Send + Sync {
 
     fn is_known(&self, site_id: i64, key: &str) -> Result<bool, StoreError>;
     fn count_on(&self, day: EditionDay) -> Result<Vec<(i64, usize)>, StoreError>;
-    fn publish(&self, day: EditionDay, articles: &[NewArticle]) -> Result<(), StoreError>;
+    fn unread_on(&self, day: EditionDay) -> Result<usize, StoreError>;
+    fn publish(
+        &self,
+        day: EditionDay,
+        chosen: &[NewArticle],
+        leftover: &[NewArticle],
+    ) -> Result<(), StoreError>;
+    fn sites_without_backlog(&self) -> Result<Vec<i64>, StoreError>;
+    fn confirm_backlog(&self, site_id: i64) -> Result<(), StoreError>;
     fn unread(&self) -> Result<Vec<Article>, StoreError>;
     fn article(&self, id: i64) -> Result<Option<Article>, StoreError>;
     fn set_article_state(&self, id: i64, state: ArticleState) -> Result<bool, StoreError>;

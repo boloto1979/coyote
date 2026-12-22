@@ -70,6 +70,13 @@ fn titles(reader: &Reader<&FakeFeeds, SqliteStore>) -> Vec<String> {
         .collect()
 }
 
+fn from(reader: &Reader<&FakeFeeds, SqliteStore>, site: &str) -> usize {
+    titles(reader)
+        .iter()
+        .filter(|title| title.starts_with(site))
+        .count()
+}
+
 fn completed(added: usize) -> RefreshReport {
     RefreshReport {
         outcome: CheckOutcome::Completed,
@@ -86,18 +93,89 @@ fn day_starts_at_five() {
 }
 
 #[tokio::test]
-async fn takes_ten_per_site_in_feed_order() {
+async fn single_site_fills_the_day_in_feed_order() {
     let feeds = FakeFeeds::default();
-    feeds.set("a", 1..=12);
+    feeds.set("a", 1..=22);
     let reader = reader(&feeds);
     let now = at("2026-12-22T08:00");
     reader.add_site("a", &now).await.unwrap();
 
-    let expected: Vec<_> = (1..=10).map(|key| format!("a {key}")).collect();
+    let expected: Vec<_> = (1..=20).map(|key| format!("a {key}")).collect();
     assert_eq!(titles(&reader), expected);
 
-    feeds.set("a", 20..=25);
+    feeds.set("a", 30..=35);
     assert_eq!(reader.refresh(&now).await.unwrap(), completed(0));
+}
+
+#[tokio::test]
+async fn busier_sites_fill_the_places_left_by_others() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    for (site, available) in [("a", 2), ("b", 30), ("c", 30)] {
+        feeds.set(site, []);
+        reader
+            .add_site(site, &at("2026-12-21T08:00"))
+            .await
+            .unwrap();
+        feeds.set(site, 1..=available);
+    }
+
+    let report = reader.refresh(&at("2026-12-22T08:00")).await.unwrap();
+    assert_eq!(report, completed(20));
+    assert_eq!(["a", "b", "c"].map(|site| from(&reader, site)), [2, 9, 9]);
+}
+
+#[tokio::test]
+async fn articles_over_the_limit_do_not_return_the_next_day() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    feeds.set("a", []);
+    reader.add_site("a", &at("2026-12-21T08:00")).await.unwrap();
+    reader
+        .update_settings(&SettingsPatch {
+            daily_limit: Some(10),
+            ..Default::default()
+        })
+        .unwrap();
+
+    feeds.set("a", 1..=25);
+    let today = at("2026-12-22T08:00");
+    assert_eq!(reader.refresh(&today).await.unwrap(), completed(10));
+
+    reader
+        .update_settings(&SettingsPatch {
+            daily_limit: Some(20),
+            ..Default::default()
+        })
+        .unwrap();
+    feeds.set("a", 1..=40);
+    assert_eq!(reader.refresh(&today).await.unwrap(), completed(10));
+
+    let tomorrow = at("2026-12-23T08:00");
+    assert_eq!(reader.refresh(&tomorrow).await.unwrap(), completed(0));
+    feeds.set("a", 1..=41);
+    assert_eq!(reader.refresh(&tomorrow).await.unwrap(), completed(1));
+}
+
+#[tokio::test]
+async fn sites_from_older_versions_do_not_bring_old_entries() {
+    let path = std::env::temp_dir().join(format!("backlog-{}.db", std::process::id()));
+    let feeds = FakeFeeds::default();
+    feeds.set("a", 1..=10);
+    let reader = Reader::new(&feeds, SqliteStore::open(&path).unwrap());
+    reader.add_site("a", &at("2026-12-21T08:00")).await.unwrap();
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE sites SET backlog_recorded = 0", [])
+        .unwrap();
+
+    feeds.set("a", std::iter::once(99).chain(1..=30));
+    let report = reader.refresh(&at("2026-12-22T08:00")).await.unwrap();
+    assert_eq!(report, completed(1));
+    feeds.set("a", (100..=114).chain(1..=30));
+    let report = reader.refresh(&at("2026-12-23T08:00")).await.unwrap();
+    assert_eq!(report, completed(15));
+    std::fs::remove_file(path).unwrap();
 }
 
 #[tokio::test]
@@ -127,11 +205,7 @@ async fn daily_limit_is_shared_between_sites() {
     let report = reader.refresh(&at("2026-12-22T08:00")).await.unwrap();
     assert_eq!(report, completed(20));
     for site in ["a", "b", "c", "d", "e"] {
-        let count = titles(&reader)
-            .iter()
-            .filter(|title| title.starts_with(site))
-            .count();
-        assert_eq!(count, 4);
+        assert_eq!(from(&reader, site), 4);
     }
 }
 
@@ -172,19 +246,46 @@ async fn notifies_once_per_day() {
     feeds.set("a", [2, 1]);
 
     let morning = at("2026-12-23T08:00");
-    let report = reader.refresh(&morning).await.unwrap();
-    assert!(reader.should_notify(&report, &morning).unwrap());
+    reader.refresh(&morning).await.unwrap();
+    assert_eq!(reader.pending_notice(&morning).unwrap(), 1);
     reader.confirm_notified(&morning).unwrap();
 
     feeds.set("a", [3, 2, 1]);
     let afternoon = at("2026-12-23T15:00");
-    let report = reader.refresh(&afternoon).await.unwrap();
-    assert_eq!(report, completed(1));
-    assert!(!reader.should_notify(&report, &afternoon).unwrap());
+    assert_eq!(reader.refresh(&afternoon).await.unwrap(), completed(1));
+    assert_eq!(reader.pending_notice(&afternoon).unwrap(), 0);
 
     let quiet = at("2026-12-24T08:00");
-    let report = reader.refresh(&quiet).await.unwrap();
-    assert!(!reader.should_notify(&report, &quiet).unwrap());
+    reader.refresh(&quiet).await.unwrap();
+    assert_eq!(reader.pending_notice(&quiet).unwrap(), 0);
+}
+
+#[tokio::test]
+async fn failed_notice_is_tried_again_in_a_minute() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", []);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-21T08:00")).await.unwrap();
+    feeds.set("a", 1..=3);
+
+    let morning = at("2026-12-22T08:00");
+    let mut schedule = Schedule::default();
+    assert_eq!(reader.refresh(&morning).await.unwrap(), completed(3));
+    schedule.record(&morning, CheckOutcome::NoticeFailed);
+    assert!(schedule.only_notice_is_missing(&morning));
+    assert!(!schedule.is_due(&(morning + TimeDelta::seconds(59)), None));
+
+    let retry = morning + TimeDelta::seconds(60);
+    assert!(schedule.is_due(&retry, reader.last_notified_day().unwrap()));
+    assert_eq!(reader.refresh(&retry).await.unwrap(), completed(0));
+    assert_eq!(reader.pending_notice(&retry).unwrap(), 3);
+    let read = reader.unread().unwrap()[0].id;
+    reader.mark(read, ArticleState::Opened).unwrap();
+    assert_eq!(reader.pending_notice(&retry).unwrap(), 2);
+
+    reader.confirm_notified(&retry).unwrap();
+    assert_eq!(reader.pending_notice(&retry).unwrap(), 0);
+    assert!(!schedule.only_notice_is_missing(&at("2026-12-23T08:00")));
 }
 
 #[tokio::test]
@@ -335,8 +436,12 @@ async fn daily_limit_follows_the_setting() {
     limit(10);
     assert_eq!(reader.refresh(&now).await.unwrap(), completed(10));
     limit(30);
+    for site in ["a", "b", "c", "d"] {
+        feeds.set(site, 1..=20);
+    }
     assert_eq!(reader.refresh(&now).await.unwrap(), completed(20));
     limit(10);
+    feeds.set("a", 1..=25);
     assert_eq!(reader.refresh(&now).await.unwrap(), completed(0));
     assert_eq!(titles(&reader).len(), 30);
     limit(99);

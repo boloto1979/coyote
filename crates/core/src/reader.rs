@@ -1,11 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, TimeZone};
 use futures::future::join_all;
 use futures::lock::Mutex;
 
 use crate::day::EditionDay;
-use crate::edition::{self, MAX_PER_SITE};
+use crate::edition::{self, Selection};
 use crate::error::{Error, StoreError};
 use crate::listen::ListenError;
 use crate::model::{Article, ArticleState, FeedEntry, NewArticle, Site};
@@ -13,6 +13,8 @@ use crate::ports::{FeedSource, Repository};
 use crate::schedule::CheckOutcome;
 use crate::settings::{Settings, SettingsPatch};
 use crate::translate::{Headline, Translator};
+
+const FORMER_SITE_WINDOW: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshReport {
@@ -142,12 +144,12 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
         Ok(self.repository.last_notified_day()?)
     }
 
-    pub fn should_notify<Tz: TimeZone>(
-        &self,
-        report: &RefreshReport,
-        now: &DateTime<Tz>,
-    ) -> Result<bool, Error> {
-        Ok(report.added > 0 && self.last_notified_day()? != Some(EditionDay::of(now)))
+    pub fn pending_notice<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Result<usize, Error> {
+        let today = EditionDay::of(now);
+        if self.last_notified_day()? == Some(today) {
+            return Ok(0);
+        }
+        Ok(self.repository.unread_on(today)?)
     }
 
     pub fn confirm_notified<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Result<(), Error> {
@@ -167,24 +169,46 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
         day: EditionDay,
         fetched: Vec<(i64, Vec<FeedEntry>)>,
     ) -> Result<usize, StoreError> {
+        let without_backlog = self.repository.sites_without_backlog()?;
         let mut candidates = Vec::with_capacity(fetched.len());
+        let mut old = Vec::new();
+        let mut completed = Vec::new();
         for (site_id, entries) in fetched {
-            let mut unseen: Vec<NewArticle> = Vec::new();
-            for entry in entries.into_iter().take(MAX_PER_SITE) {
-                let repeated = unseen.iter().any(|article| article.entry.key == entry.key);
-                if !repeated && !self.repository.is_known(site_id, &entry.key)? {
-                    unseen.push(NewArticle { site_id, entry });
+            let is_incomplete = without_backlog.contains(&site_id);
+            let mut keys = HashSet::new();
+            let mut unseen = Vec::new();
+            for (position, entry) in entries.into_iter().enumerate() {
+                if !keys.insert(entry.key.clone())
+                    || self.repository.is_known(site_id, &entry.key)?
+                {
+                    continue;
+                }
+                let article = NewArticle { site_id, entry };
+                if is_incomplete && position >= FORMER_SITE_WINDOW {
+                    old.push(article);
+                } else {
+                    unseen.push(article);
                 }
             }
             candidates.push(unseen);
+            if is_incomplete {
+                completed.push(site_id);
+            }
         }
 
         let limit = usize::from(self.repository.settings()?.daily_limit);
-        let selected = edition::select(candidates, &self.repository.count_on(day)?, limit);
-        if !selected.is_empty() {
-            self.repository.publish(day, &selected)?;
+        let Selection {
+            chosen,
+            mut leftover,
+        } = edition::select(candidates, &self.repository.count_on(day)?, limit);
+        leftover.append(&mut old);
+        if !chosen.is_empty() || !leftover.is_empty() {
+            self.repository.publish(day, &chosen, &leftover)?;
         }
-        Ok(selected.len())
+        for site_id in completed {
+            self.repository.confirm_backlog(site_id)?;
+        }
+        Ok(chosen.len())
     }
 }
 

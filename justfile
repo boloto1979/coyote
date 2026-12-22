@@ -34,6 +34,7 @@ desktop-dst := prefix / "share/applications" / appid + ".desktop"
 applet-dst := prefix / "bin" / name + "-applet"
 applet-desktop-dst := prefix / "share/applications" / appid + ".Applet.desktop"
 service-dst := prefix / "share/dbus-1/services" / appid + ".service"
+autostart-dst := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "autostart" / appid + ".desktop"
 icon-dst := prefix / "share/icons/hicolor/scalable/apps" / appid + ".svg"
 
 install-local: ui
@@ -51,7 +52,7 @@ install-local: ui
     -gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ReloadConfig
 
 uninstall-local:
-    rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}}
+    rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}} {{autostart-dst}}
 
 voice-dir := env("HOME") / ".local/share" / name / "voice"
 voice := "pt_BR-faber-medium.onnx"

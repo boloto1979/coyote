@@ -305,6 +305,7 @@ dependencies = [
  "app-store",
  "chrono",
  "futures",
+ "rusqlite",
  "serde",
  "thiserror 2.0.21",
  "tokio",
