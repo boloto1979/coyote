@@ -5,7 +5,8 @@ use std::sync::Mutex;
 
 use app_core::{
     ArticleState, CheckOutcome, EditionDay, Error, FeedEntry, FeedError, FeedSource, FetchedFeed,
-    LanguageChoice, NewSite, Reader, RefreshReport, Schedule, Settings, SettingsPatch, Theme,
+    LanguageChoice, ListenError, NewSite, Reader, RefreshReport, Schedule, Settings, SettingsPatch,
+    Theme, Translator,
 };
 use app_store::SqliteStore;
 use chrono::{DateTime, FixedOffset, TimeDelta};
@@ -293,6 +294,7 @@ fn settings_start_with_defaults_and_change_one_by_one() {
             notification: true,
             sound: false,
             volume: 100,
+            ..defaults
         }
     );
 }
@@ -310,4 +312,92 @@ fn settings_survive_reopening() {
     let reopened = Reader::new(&feeds, SqliteStore::open(&path).unwrap());
     assert!(!reopened.settings().unwrap().notification);
     std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn daily_limit_follows_the_setting() {
+    let feeds = FakeFeeds::default();
+    let reader = reader(&feeds);
+    let now = at("2026-12-22T08:00");
+    let limit = |daily_limit| {
+        let patch = SettingsPatch {
+            daily_limit: Some(daily_limit),
+            ..Default::default()
+        };
+        reader.update_settings(&patch).unwrap();
+    };
+    for site in ["a", "b", "c", "d"] {
+        feeds.set(site, []);
+        reader.add_site(site, &now).await.unwrap();
+        feeds.set(site, 1..=10);
+    }
+
+    limit(10);
+    assert_eq!(reader.refresh(&now).await.unwrap(), completed(10));
+    limit(30);
+    assert_eq!(reader.refresh(&now).await.unwrap(), completed(20));
+    limit(10);
+    assert_eq!(reader.refresh(&now).await.unwrap(), completed(0));
+    assert_eq!(titles(&reader).len(), 30);
+    limit(99);
+    assert_eq!(reader.settings().unwrap().daily_limit, 10);
+}
+
+#[derive(Default)]
+struct FakeTranslator {
+    requests: Mutex<Vec<usize>>,
+    incomplete: bool,
+}
+
+impl Translator for FakeTranslator {
+    async fn translate(
+        &self,
+        titles: &[String],
+        language: &str,
+    ) -> Result<Vec<String>, ListenError> {
+        self.requests.lock().unwrap().push(titles.len());
+        let skipped = usize::from(self.incomplete);
+        Ok(titles
+            .iter()
+            .skip(skipped)
+            .map(|title| format!("{language} {title}"))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn titles_are_translated_once_per_language() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", 1..=2);
+    let reader = reader(&feeds);
+    let now = at("2026-12-22T08:00");
+    reader.add_site("a", &now).await.unwrap();
+    let shown = |language| -> Vec<_> {
+        let headlines = reader.headlines(language).unwrap();
+        headlines.into_iter().map(|line| line.translation).collect()
+    };
+
+    let incomplete = FakeTranslator {
+        incomplete: true,
+        ..Default::default()
+    };
+    assert!(reader.translate(&incomplete, "pt-BR").await.is_err());
+
+    let translator = FakeTranslator::default();
+    assert_eq!(reader.translate(&translator, "pt-BR").await.unwrap(), 2);
+    assert_eq!(reader.translate(&translator, "pt-BR").await.unwrap(), 0);
+    feeds.set("a", 1..=3);
+    reader.refresh(&now).await.unwrap();
+    assert_eq!(reader.translate(&translator, "pt-BR").await.unwrap(), 1);
+    assert_eq!(*translator.requests.lock().unwrap(), [2, 1]);
+
+    assert_eq!(shown("pt-BR"), [None, None, None]);
+    let patch = SettingsPatch {
+        translate_titles: Some(true),
+        ..Default::default()
+    };
+    reader.update_settings(&patch).unwrap();
+    assert_eq!(shown("pt-BR")[0].as_deref(), Some("pt-BR a 1"));
+    assert_eq!(shown("en"), [None, None, None]);
+    assert_eq!(titles(&reader)[0], "a 1");
 }

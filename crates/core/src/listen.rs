@@ -1,10 +1,13 @@
 use std::future::Future;
 
+use futures::{StreamExt, TryStreamExt, stream};
 use thiserror::Error;
 
 use crate::error::FeedError;
 
 const MAX_CHARACTERS: usize = 40_000;
+const PART_BYTES: usize = 4_000;
+const PARTS_AT_ONCE: usize = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ListenError {
@@ -52,11 +55,7 @@ pub trait ArticleSource: Send + Sync {
 }
 
 pub trait Narrator: Send + Sync {
-    fn script(
-        &self,
-        title: &str,
-        text: &str,
-    ) -> impl Future<Output = Result<String, ListenError>> + Send;
+    fn script(&self, text: &str) -> impl Future<Output = Result<String, ListenError>> + Send;
 }
 
 pub trait Voice: Send + Sync {
@@ -83,7 +82,34 @@ impl<A: ArticleSource, N: Narrator, V: Voice> Storyteller<A, N, V> {
         if let Some((end, _)) = text.char_indices().nth(MAX_CHARACTERS) {
             text.truncate(end);
         }
-        let script = self.narrator.script(title, &text).await?;
-        self.voice.speak(&script).await
+        let parts = split(&format!("{title}\n\n{text}"));
+        let scripts: Vec<String> = stream::iter(parts)
+            .map(|part| async move { self.narrator.script(&part).await })
+            .buffered(PARTS_AT_ONCE)
+            .try_collect()
+            .await?;
+        self.voice.speak(&scripts.join("\n\n")).await
     }
+}
+
+fn split(text: &str) -> Vec<String> {
+    let pieces = text.split_inclusive('\n').flat_map(|paragraph| {
+        let separator = if paragraph.len() > PART_BYTES {
+            ". "
+        } else {
+            "\n"
+        };
+        paragraph.split_inclusive(separator)
+    });
+    let mut parts = vec![String::new()];
+    for piece in pieces {
+        match parts.last_mut() {
+            Some(part) if part.is_empty() || part.len() + piece.len() <= PART_BYTES => {
+                part.push_str(piece);
+            }
+            _ => parts.push(piece.to_owned()),
+        }
+    }
+    parts.retain(|part| !part.trim().is_empty());
+    parts
 }

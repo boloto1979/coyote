@@ -6,9 +6,10 @@ import listen from "../../assets/icons/ouvir.svg";
 import stop from "../../assets/icons/parar.svg";
 import dismiss from "../../assets/icons/passar.svg";
 import pause from "../../assets/icons/pausar.svg";
+import select from "../../assets/icons/seletor.svg";
 import back from "../../assets/icons/voltar.svg";
 
-const SOURCES = { settings, forward, open, resume, listen, stop, dismiss, pause, back };
+const SOURCES = { settings, forward, open, resume, listen, stop, dismiss, pause, select, back };
 
 export type IconName = keyof typeof SOURCES;
 

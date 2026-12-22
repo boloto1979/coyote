@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
-import { api, type LanguageChoice, type Settings, type Theme } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { api, subscribe, type LanguageChoice, type Settings, type Theme } from "./api";
 import { IconButton } from "./IconButton";
 import { ChoiceRow, Group, LinkRow, SliderRow, SwitchRow } from "./SettingsRows";
 import { useLive } from "./useLive";
 import { usePreferences, useText } from "./usePreferences";
 
 const AI_NAME = "Claude";
-const LIST_LIMIT = 20;
+const DAILY_LIMITS = [10, 20, 30];
 const THEMES: Theme[] = ["system", "light", "dark"];
 const LANGUAGE_NAMES = { "pt-BR": "Português (Brasil)", en: "English" };
 
@@ -21,6 +21,8 @@ export function SettingsView({ onBack, onSites }: Props) {
   const [problem, setProblem] = useState<unknown>(null);
   const report = useCallback((reason: unknown) => setProblem(reason), []);
   const sites = useLive(api.sites, report);
+
+  useEffect(() => subscribe<string>("translation-failed", report), [report]);
 
   const update = (patch: Partial<Settings>) => {
     setProblem(null);
@@ -65,16 +67,19 @@ export function SettingsView({ onBack, onSites }: Props) {
             onClick={onSites}
           />
           <ChoiceRow
-            disabled
             label={t("settings.limit")}
-            value="limit"
-            options={[{ value: "limit", label: count("settings.limit_count", LIST_LIMIT) }]}
+            value={String(preferences.daily_limit)}
+            options={DAILY_LIMITS.map((limit) => ({
+              value: String(limit),
+              label: count("settings.limit_count", limit),
+            }))}
+            onChange={(limit) => update({ daily_limit: Number(limit) })}
           />
           <SwitchRow
-            disabled
             label={t("settings.translate")}
             detail={t("settings.uses_ai", { name: AI_NAME })}
-            checked={false}
+            checked={preferences.translate_titles}
+            onChange={(translate_titles) => update({ translate_titles })}
           />
         </Group>
         <Group title={t("settings.group.morning")}>

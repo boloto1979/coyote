@@ -1,21 +1,22 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use app_core::{ListenError, Narrator};
+use app_core::{ListenError, Narrator, Translator};
 use app_process::{ProcessError, locate, run};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const PROGRAM: &str = "claude";
 const MODEL: &str = "sonnet";
-const PROMPT: &str = include_str!("prompt.txt");
-const TIMEOUT: Duration = Duration::from_secs(90);
+const SCRIPT_PROMPT: &str = include_str!("prompt.txt");
+const TRANSLATION_PROMPT: &str = include_str!("translation.txt");
+const TIMEOUT: Duration = Duration::from_secs(180);
 
-pub struct ClaudeNarrator {
+pub struct Claude {
     program: Option<PathBuf>,
     directories: Vec<PathBuf>,
 }
 
-impl ClaudeNarrator {
+impl Claude {
     pub fn installed(directories: Vec<PathBuf>) -> Self {
         Self {
             program: None,
@@ -29,10 +30,8 @@ impl ClaudeNarrator {
             directories: Vec::new(),
         }
     }
-}
 
-impl Narrator for ClaudeNarrator {
-    async fn script(&self, title: &str, text: &str) -> Result<String, ListenError> {
+    async fn ask(&self, prompt: &str, input: &str) -> Result<String, ListenError> {
         let program = self
             .program
             .clone()
@@ -50,17 +49,39 @@ impl Narrator for ClaudeNarrator {
             "--model",
             MODEL,
             "--system-prompt",
-            PROMPT,
+            prompt,
         ];
-        let input = format!("Título: {title}\n\nMatéria:\n{text}");
         let output =
-            run(&program, &arguments, &input, TIMEOUT)
+            run(&program, &arguments, input, TIMEOUT)
                 .await
                 .map_err(|error| match error {
                     ProcessError::Missing => ListenError::NarratorMissing,
                     other => ListenError::NarratorFailed(other.to_string()),
                 })?;
         interpret(&output.stdout)
+    }
+}
+
+impl Narrator for Claude {
+    async fn script(&self, text: &str) -> Result<String, ListenError> {
+        self.ask(SCRIPT_PROMPT, text).await
+    }
+}
+
+impl Translator for Claude {
+    async fn translate(
+        &self,
+        titles: &[String],
+        language: &str,
+    ) -> Result<Vec<String>, ListenError> {
+        let input = json!({ "language": language, "titles": titles }).to_string();
+        let answer = self.ask(TRANSLATION_PROMPT, &input).await?;
+        let list = answer
+            .find('[')
+            .zip(answer.rfind(']'))
+            .and_then(|(start, end)| answer.get(start..=end))
+            .unwrap_or_default();
+        serde_json::from_str(list).map_err(|error| ListenError::NarratorFailed(error.to_string()))
     }
 }
 

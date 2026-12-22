@@ -83,7 +83,7 @@ export function ArticleCard({ article, listening, failureCode, onDismiss, onList
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      <h2 title={article.title}>{article.title}</h2>
+      <h2 title={article.title}>{article.translation ?? article.title}</h2>
       {failureCode && (
         <p className="failure" role="alert">
           {error(failureCode)}

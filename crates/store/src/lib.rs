@@ -1,5 +1,6 @@
 mod settings;
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -11,7 +12,10 @@ use app_core::{
 use chrono::DateTime;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_initial.sql"),
+    include_str!("../migrations/002_translations.sql"),
+];
 const LAST_NOTIFIED_DAY: &str = "last_notified_day";
 const ARTICLE_COLUMNS: &str = "articles.id, articles.site_id, sites.name, sites.icon_url, \
      articles.title, articles.link, articles.published_at";
@@ -190,6 +194,57 @@ impl Repository for SqliteStore {
             )
             .map(|count| count > 0)
             .map_err(failure)
+    }
+
+    fn untranslated(&self, language: &str) -> Result<Vec<(i64, String)>, StoreError> {
+        let connection = self.connection();
+        let mut statement = connection
+            .prepare(
+                "SELECT id, title FROM articles
+                 WHERE state = 'new' AND NOT EXISTS (
+                     SELECT 1 FROM translations WHERE article_id = articles.id AND language = ?1
+                 )
+                 ORDER BY id",
+            )
+            .map_err(failure)?;
+        let rows = statement
+            .query_map([language], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(failure)?;
+        rows.collect::<Result<_, _>>().map_err(failure)
+    }
+
+    fn translations(&self, language: &str) -> Result<HashMap<i64, String>, StoreError> {
+        let connection = self.connection();
+        let mut statement = connection
+            .prepare(
+                "SELECT translations.article_id, translations.title FROM translations
+                 JOIN articles ON articles.id = translations.article_id
+                 WHERE translations.language = ?1 AND articles.state = 'new'",
+            )
+            .map_err(failure)?;
+        let rows = statement
+            .query_map([language], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(failure)?;
+        rows.collect::<Result<_, _>>().map_err(failure)
+    }
+
+    fn save_translations(
+        &self,
+        language: &str,
+        titles: &[(i64, String)],
+    ) -> Result<(), StoreError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction().map_err(failure)?;
+        for (id, title) in titles {
+            transaction
+                .execute(
+                    "INSERT OR REPLACE INTO translations (article_id, language, title)
+                     SELECT id, ?2, ?3 FROM articles WHERE id = ?1",
+                    params![id, language, title],
+                )
+                .map_err(failure)?;
+        }
+        transaction.commit().map_err(failure)
     }
 
     fn last_notified_day(&self) -> Result<Option<EditionDay>, StoreError> {

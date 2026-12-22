@@ -48,6 +48,7 @@ install-local: ui
     sed -i 's|^Exec=.*|Exec={{applet-dst}}|' {{applet-desktop-dst}}
     install -Dm0644 data/app.service {{service-dst}}
     sed -i 's|^Exec=.*|Exec={{bin-dst}} --background|' {{service-dst}}
+    -gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ReloadConfig
 
 uninstall-local:
     rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}}

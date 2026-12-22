@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use app_core::settings::MAX_VOLUME;
+use app_core::settings::{DAILY_LIMITS, MAX_VOLUME};
 use app_core::{LanguageChoice, Settings, SettingsPatch, Theme};
 
 const THEME: &str = "theme";
@@ -8,6 +8,8 @@ const LANGUAGE: &str = "language";
 const NOTIFICATION: &str = "notification";
 const SOUND: &str = "sound";
 const VOLUME: &str = "volume";
+const DAILY_LIMIT: &str = "daily_limit";
+const TRANSLATE_TITLES: &str = "translate_titles";
 const ON: &str = "on";
 const OFF: &str = "off";
 
@@ -24,6 +26,12 @@ pub fn read(values: &HashMap<String, String>) -> Settings {
         volume: value(VOLUME)
             .and_then(|value| value.parse().ok())
             .map_or(defaults.volume, |volume: u8| volume.min(MAX_VOLUME)),
+        daily_limit: value(DAILY_LIMIT)
+            .and_then(|value| value.parse().ok())
+            .filter(|limit| DAILY_LIMITS.contains(limit))
+            .unwrap_or(defaults.daily_limit),
+        translate_titles: value(TRANSLATE_TITLES)
+            .map_or(defaults.translate_titles, |value| value == ON),
     }
 }
 
@@ -41,6 +49,13 @@ pub fn changes(patch: &SettingsPatch) -> Vec<(&'static str, String)> {
         patch
             .volume
             .map(|volume| (VOLUME, volume.min(MAX_VOLUME).to_string())),
+        patch
+            .daily_limit
+            .filter(|limit| DAILY_LIMITS.contains(limit))
+            .map(|limit| (DAILY_LIMIT, limit.to_string())),
+        patch
+            .translate_titles
+            .map(|enabled| (TRANSLATE_TITLES, switch(enabled))),
     ]
     .into_iter()
     .flatten()

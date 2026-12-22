@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use app_core::{ArticleState, CheckOutcome, Reader, Storyteller, product};
 use app_feeds::{Limits, WebArticles, WebFeeds};
-use app_narrator::ClaudeNarrator;
+use app_narrator::Claude;
 use app_store::SqliteStore;
 use app_voice::PiperVoice;
 use chrono::Local;
@@ -87,7 +87,7 @@ async fn main() -> Result<()> {
                 .join("voice");
             let storyteller = Storyteller::new(
                 WebArticles::new(Limits::default())?,
-                ClaudeNarrator::installed(Vec::new()),
+                Claude::installed(Vec::new()),
                 PiperVoice::new(voice_dir),
             );
             let article = reader.article(article)?;

@@ -81,7 +81,7 @@ export function ChoiceRow<T extends string>(props: ChoiceRowProps<T>) {
         <span>{label}</span>
         <span className="field">
           {current?.label}
-          <Icon name="forward" />
+          <Icon name="select" />
         </span>
       </button>
       {open && (

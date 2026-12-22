@@ -6,7 +6,7 @@ use app_process::{ProcessError, run};
 
 const PROGRAM: &str = "venv/bin/piper";
 const MODEL: &str = "pt_BR-faber-medium.onnx";
-const TIMEOUT: Duration = Duration::from_secs(60);
+const TIMEOUT: Duration = Duration::from_secs(300);
 
 pub struct PiperVoice {
     directory: PathBuf,

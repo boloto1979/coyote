@@ -1,4 +1,5 @@
-use app_core::{Article, ArticleState, CheckOutcome, Error, SettingsPatch, Site};
+use app_core::{ArticleState, CheckOutcome, Error, Headline, SettingsPatch, Site};
+use app_locale::Language;
 use chrono::Local;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -6,7 +7,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::appearance::{self, Appearance};
 use crate::listening::{Listening, Status};
 use crate::preferences::Preferences;
-use crate::{AppReader, autostart, news, preferences, sound, window};
+use crate::{AppReader, autostart, news, preferences, sound, translation, window};
 
 type CommandResult<T> = Result<T, String>;
 
@@ -15,8 +16,10 @@ fn code(error: Error) -> String {
 }
 
 #[tauri::command]
-pub fn articles(reader: State<'_, AppReader>) -> CommandResult<Vec<Article>> {
-    reader.unread().map_err(code)
+pub fn articles(reader: State<'_, AppReader>) -> CommandResult<Vec<Headline>> {
+    let settings = reader.settings().map_err(code)?;
+    let language = Language::resolve(settings.language);
+    reader.headlines(language.code()).map_err(code)
 }
 
 #[tauri::command]
@@ -59,6 +62,7 @@ pub async fn add_site(
         .await
         .map_err(code)?;
     news::changed(&app).await.map_err(code)?;
+    translation::start(&app);
     Ok(site)
 }
 
@@ -116,7 +120,11 @@ pub async fn update_settings(
     patch: SettingsPatch,
 ) -> CommandResult<()> {
     reader.update_settings(&patch).map_err(code)?;
-    preferences::changed(&app).await.map_err(code)
+    preferences::changed(&app).await.map_err(code)?;
+    if patch.translate_titles.is_some() || patch.language.is_some() {
+        translation::start(&app);
+    }
+    Ok(())
 }
 
 #[tauri::command]

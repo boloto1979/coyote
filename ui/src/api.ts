@@ -5,6 +5,7 @@ import type { Language } from "./text";
 export interface Article {
   id: number;
   title: string;
+  translation: string | null;
   published_at: string | null;
 }
 
@@ -41,6 +42,8 @@ export interface Settings {
   notification: boolean;
   sound: boolean;
   volume: number;
+  daily_limit: number;
+  translate_titles: boolean;
 }
 
 export interface Preferences extends Settings {

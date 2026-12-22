@@ -1,5 +1,6 @@
 mod appearance;
 mod assets;
+mod assistant;
 mod autostart;
 mod background;
 mod bus;
@@ -10,6 +11,7 @@ mod notification;
 mod playback;
 mod preferences;
 mod sound;
+mod translation;
 mod tray;
 mod window;
 
@@ -23,6 +25,7 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use crate::assets::Assets;
 use crate::listening::Listening;
+use crate::translation::Translation;
 use crate::window::Dismissal;
 
 pub type AppReader = Reader<WebFeeds, SqliteStore>;
@@ -86,6 +89,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let language = Language::resolve(reader.settings()?.language);
     app.manage(reader);
     app.manage(Listening::new()?);
+    app.manage(Translation::default());
 
     app.manage(Dismissal::default());
     window::create(app)?;
@@ -104,6 +108,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
     appearance::watch(app.clone());
     background::start(app.clone());
+    translation::start(app);
 
     if !std::env::args().any(|argument| argument == BACKGROUND_FLAG) {
         window::show(app);

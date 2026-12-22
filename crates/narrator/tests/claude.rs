@@ -4,8 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use app_core::{ListenError, Narrator};
-use app_narrator::ClaudeNarrator;
+use app_core::{ListenError, Narrator, Translator};
+use app_narrator::Claude;
 use tempfile::TempDir;
 
 fn program(directory: &TempDir, body: &str) -> PathBuf {
@@ -24,7 +24,7 @@ fn program(directory: &TempDir, body: &str) -> PathBuf {
 async fn answer(json: &str) -> Result<String, ListenError> {
     let directory = TempDir::new().unwrap();
     let path = program(&directory, &format!("cat > /dev/null\necho '{json}'"));
-    ClaudeNarrator::at(path).script("t", "x").await
+    Claude::at(path).script("x").await
 }
 
 #[tokio::test]
@@ -35,12 +35,12 @@ async fn sends_article_by_stdin_without_tools() {
         "{{ for a in \"$@\"; do echo \"[$a]\"; done; cat; }} > {}\necho '{{\"is_error\":false,\"result\":\" ok \"}}'",
         log.display()
     );
-    let narrator = ClaudeNarrator::at(program(&directory, &body));
-    assert_eq!(narrator.script("Title", "Body").await.unwrap(), "ok");
+    let narrator = Claude::at(program(&directory, &body));
+    assert_eq!(narrator.script("Title\n\nBody").await.unwrap(), "ok");
 
     let log = fs::read_to_string(log).unwrap();
     assert!(log.contains("[--safe-mode]\n[--tools]\n[]\n[--strict-mcp-config]"));
-    assert!(log.contains("Título: Title\n\nMatéria:\nBody"));
+    assert!(log.contains("Title\n\nBody"));
 }
 
 #[tokio::test]
@@ -62,9 +62,26 @@ async fn recognizes_each_failure() {
         Err(ListenError::NarratorFailed(_))
     ));
     assert_eq!(
-        ClaudeNarrator::at("/missing/claude".into())
-            .script("t", "x")
-            .await,
+        Claude::at("/missing/claude".into()).script("x").await,
         Err(ListenError::NarratorMissing)
     );
+}
+
+#[tokio::test]
+async fn translates_titles_in_one_request() {
+    let translate = async |json: &str| {
+        let directory = TempDir::new().unwrap();
+        let path = program(
+            &directory,
+            &format!("cat > /dev/null\ncat <<'END'\n{json}\nEND"),
+        );
+        let titles = ["One".to_owned(), "Two".to_owned()];
+        Claude::at(path).translate(&titles, "pt-BR").await
+    };
+    let fenced = r#"{"is_error":false,"result":"```json\n[\"Um\",\"Dois\"]\n```"}"#;
+    assert_eq!(translate(fenced).await.unwrap(), ["Um", "Dois"]);
+    assert!(matches!(
+        translate(r#"{"is_error":false,"result":"sorry"}"#).await,
+        Err(ListenError::NarratorFailed(_))
+    ));
 }

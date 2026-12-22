@@ -4,13 +4,14 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::listening::Listening;
 use crate::tray::TrayHandle;
-use crate::{AppReader, bus};
+use crate::{AppReader, bus, translation};
 
 const CHANGED: &str = "news-changed";
 
 pub async fn refresh(app: &AppHandle) -> Result<RefreshReport, Error> {
     let report = app.state::<AppReader>().refresh(&Local::now()).await?;
     changed(app).await?;
+    translation::start(app);
     Ok(report)
 }
 

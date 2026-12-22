@@ -1,3 +1,3 @@
 mod claude;
 
-pub use claude::ClaudeNarrator;
+pub use claude::Claude;

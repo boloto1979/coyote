@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, TimeZone};
 use futures::future::join_all;
 use futures::lock::Mutex;
@@ -5,10 +7,12 @@ use futures::lock::Mutex;
 use crate::day::EditionDay;
 use crate::edition::{self, MAX_PER_SITE};
 use crate::error::{Error, StoreError};
+use crate::listen::ListenError;
 use crate::model::{Article, ArticleState, FeedEntry, NewArticle, Site};
 use crate::ports::{FeedSource, Repository};
 use crate::schedule::CheckOutcome;
 use crate::settings::{Settings, SettingsPatch};
+use crate::translate::{Headline, Translator};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshReport {
@@ -20,6 +24,7 @@ pub struct Reader<F, R> {
     feeds: F,
     repository: R,
     publishing: Mutex<()>,
+    translating: Mutex<()>,
 }
 
 impl<F: FeedSource, R: Repository> Reader<F, R> {
@@ -28,6 +33,7 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
             feeds,
             repository,
             publishing: Mutex::new(()),
+            translating: Mutex::new(()),
         }
     }
 
@@ -37,6 +43,39 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
 
     pub fn unread(&self) -> Result<Vec<Article>, Error> {
         Ok(self.repository.unread()?)
+    }
+
+    pub fn headlines(&self, language: &str) -> Result<Vec<Headline>, Error> {
+        let mut translations = if self.repository.settings()?.translate_titles {
+            self.repository.translations(language)?
+        } else {
+            HashMap::new()
+        };
+        let headlines = self.unread()?.into_iter().map(|article| Headline {
+            translation: translations.remove(&article.id),
+            article,
+        });
+        Ok(headlines.collect())
+    }
+
+    pub async fn translate(
+        &self,
+        translator: &impl Translator,
+        language: &str,
+    ) -> Result<usize, Error> {
+        let _guard = self.translating.lock().await;
+        let (ids, titles): (Vec<_>, Vec<_>) =
+            self.repository.untranslated(language)?.into_iter().unzip();
+        if titles.is_empty() {
+            return Ok(0);
+        }
+        let translated = translator.translate(&titles, language).await?;
+        if translated.len() != ids.len() {
+            return Err(ListenError::NarratorFailed("wrong number of titles".into()).into());
+        }
+        let translated: Vec<_> = ids.into_iter().zip(translated).collect();
+        self.repository.save_translations(language, &translated)?;
+        Ok(translated.len())
     }
 
     pub fn article(&self, id: i64) -> Result<Article, Error> {
@@ -140,7 +179,8 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
             candidates.push(unseen);
         }
 
-        let selected = edition::select(candidates, &self.repository.count_on(day)?);
+        let limit = usize::from(self.repository.settings()?.daily_limit);
+        let selected = edition::select(candidates, &self.repository.count_on(day)?, limit);
         if !selected.is_empty() {
             self.repository.publish(day, &selected)?;
         }

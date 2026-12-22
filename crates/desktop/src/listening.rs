@@ -4,14 +4,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use app_core::{Article, ArticleState, FeedError, ListenError, Storyteller, product};
 use app_feeds::{Limits, WebArticles};
-use app_narrator::ClaudeNarrator;
+use app_narrator::Claude;
 use app_voice::PiperVoice;
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::playback::{self, Control, Ending, Progress};
-use crate::{AppReader, news};
+use crate::{AppReader, assistant, news};
 
 const CHANGED: &str = "listening-changed";
 const FAILED: &str = "listening-failed";
@@ -60,17 +60,16 @@ impl Session {
 }
 
 pub struct Listening {
-    storyteller: Storyteller<WebArticles, ClaudeNarrator, PiperVoice>,
+    storyteller: Storyteller<WebArticles, Claude, PiperVoice>,
     session: Mutex<Session>,
 }
 
 impl Listening {
     pub fn new() -> Result<Self, FeedError> {
-        let programs = dirs::home_dir().map(|home| home.join(".local/bin"));
         Ok(Self {
             storyteller: Storyteller::new(
                 WebArticles::new(Limits::default())?,
-                ClaudeNarrator::installed(programs.into_iter().collect()),
+                assistant::installed(),
                 PiperVoice::new(voice_dir()),
             ),
             session: Mutex::default(),

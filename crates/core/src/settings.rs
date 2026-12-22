@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const MAX_VOLUME: u8 = 100;
+pub const DAILY_LIMITS: [u8; 3] = [10, 20, 30];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -61,6 +62,8 @@ pub struct Settings {
     pub notification: bool,
     pub sound: bool,
     pub volume: u8,
+    pub daily_limit: u8,
+    pub translate_titles: bool,
 }
 
 impl Default for Settings {
@@ -71,6 +74,8 @@ impl Default for Settings {
             notification: true,
             sound: true,
             volume: 60,
+            daily_limit: 20,
+            translate_titles: false,
         }
     }
 }
@@ -83,4 +88,6 @@ pub struct SettingsPatch {
     pub notification: Option<bool>,
     pub sound: Option<bool>,
     pub volume: Option<u8>,
+    pub daily_limit: Option<u8>,
+    pub translate_titles: Option<bool>,
 }

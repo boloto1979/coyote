@@ -1,6 +1,8 @@
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 
+use crate::listen::ListenError;
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum FeedError {
     #[error("invalid address")]
@@ -65,6 +67,8 @@ pub enum Error {
     Feed(#[from] FeedError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Assistant(#[from] ListenError),
     #[error("site already added")]
     DuplicateSite,
     #[error("not found")]
@@ -75,6 +79,7 @@ impl Error {
     pub fn to_code(&self) -> String {
         match self {
             Self::Feed(error) => error.to_code(),
+            Self::Assistant(error) => error.to_code(),
             Self::Store(_) => "storage".into(),
             Self::DuplicateSite => "duplicate_site".into(),
             Self::NotFound => "not_found".into(),

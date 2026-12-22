@@ -40,12 +40,14 @@ export function NewsView({ onSettings, onSites }: Props) {
   return (
     <>
       <header>
-        <h1>{t("news.title")}</h1>
-        <span className="counter" role="status">
-          {refreshing
-            ? t("news.refreshing")
-            : articles && articles.length > 0 && count("news.unread", articles.length)}
-        </span>
+        <div className="heading">
+          <h1>{t("news.title")}</h1>
+          <span className="counter" role="status">
+            {refreshing
+              ? t("news.refreshing")
+              : articles && articles.length > 0 && count("news.unread", articles.length)}
+          </span>
+        </div>
         <IconButton icon="settings" label={t("settings.title")} onClick={onSettings} />
       </header>
       {problem !== null && (
