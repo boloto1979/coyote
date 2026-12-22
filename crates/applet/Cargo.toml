@@ -1,0 +1,24 @@
+[package]
+name = "app-applet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+app-core.workspace = true
+app-locale.workspace = true
+futures.workspace = true
+libcosmic = { git = "https://github.com/pop-os/libcosmic", rev = "dd108aa99d7306110eef06da43eafc109e1ab151", default-features = false, features = [
+    "applet",
+    "dbus-config",
+    "multi-window",
+    "tokio",
+    "wayland",
+    "winit",
+] }
+tokio.workspace = true
+zbus = { version = "6", default-features = false, features = ["tokio"] }
+
+[lints]
+workspace = true

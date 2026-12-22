@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::process::Command;
 
 use app_core::{ListenError, Narrator};
 use app_narrator::ClaudeNarrator;
@@ -10,8 +10,14 @@ use tempfile::TempDir;
 
 fn program(directory: &TempDir, body: &str) -> PathBuf {
     let path = directory.path().join("claude");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    let source = path.with_extension("source");
+    fs::write(&source, format!("#!/bin/sh\n{body}\n")).unwrap();
+    let installed = Command::new("install")
+        .args(["-m", "755"])
+        .args([&source, &path])
+        .status()
+        .unwrap();
+    assert!(installed.success());
     path
 }
 

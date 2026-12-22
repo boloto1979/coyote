@@ -132,6 +132,11 @@ pub fn preview_sound(reader: State<'_, AppReader>) -> CommandResult<()> {
 }
 
 #[tauri::command]
+pub fn resize(app: AppHandle, height: i32) {
+    window::resize(&app, height);
+}
+
+#[tauri::command]
 pub fn hide(app: AppHandle) {
     window::hide(&app);
 }

@@ -4,7 +4,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::tray::TrayHandle;
-use crate::{AppReader, autostart};
+use crate::{AppReader, autostart, bus};
 
 const CHANGED: &str = "preferences-changed";
 
@@ -30,6 +30,7 @@ pub async fn changed(app: &AppHandle) -> Result<(), Error> {
     if let Some(tray) = app.try_state::<TrayHandle>() {
         tray.set_language(preferences.active_language).await;
     }
+    bus::status_changed(app).await?;
     if let Err(error) = app.emit(CHANGED, preferences) {
         eprintln!("event not delivered: {error}");
     }

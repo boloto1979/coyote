@@ -8,8 +8,11 @@
   --on-accent: #fff;
   --switch: #4b3f86;
   --line: rgb(28 32 66 / 0.1);
+  --thumb: #8589a3;
+  --track: #efefef;
+  --track-line: #bebebe;
   color-scheme: light;
-  font: 14px/1.4 "Open Sans", system-ui, sans-serif;
+  font: 14px/1.4 "Figtree Variable", system-ui, sans-serif;
 }
 
 :root[data-theme="dark"] {
@@ -22,6 +25,9 @@
   --on-accent: #1c1d24;
   --switch: #c98a1b;
   --line: rgb(255 255 255 / 0.1);
+  --thumb: #6e7185;
+  --track: #3b3b3b;
+  --track-line: #777777;
   color-scheme: dark;
 }
 
@@ -44,11 +50,10 @@ body,
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 14px 0;
+  gap: 10px;
+  padding: 14px 14px 0;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: 26px;
   overflow: hidden;
 }
 
@@ -56,18 +61,22 @@ header {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 6px;
+  gap: 4px;
+  height: 40px;
 }
 
 h1 {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
+}
+
+h1:first-child {
+  padding: 0 6px;
 }
 
 .counter {
   flex: 1;
-  padding-top: 3px;
+  padding-top: 5px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -111,7 +120,7 @@ button:disabled {
 
 .icon-button {
   flex: none;
-  padding: 9px;
+  padding: 10px;
 }
 
 .icon-button:not(.primary) {
@@ -130,8 +139,10 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 2px 2px 36px;
+  margin-right: -14px;
+  padding: 0 8px 36px 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   list-style: none;
   mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
 }
@@ -142,12 +153,12 @@ button:disabled {
 
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: var(--field);
+  background: var(--thumb);
 }
 
 .card {
   flex: none;
-  padding: 14px 8px 8px 16px;
+  padding: 16px 8px 8px 16px;
   border-radius: 18px;
   background: var(--card);
   touch-action: pan-y;
@@ -174,7 +185,7 @@ button:disabled {
 .card-footer {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin-top: 6px;
 }
 
@@ -191,9 +202,9 @@ button:disabled {
 
 progress {
   display: block;
-  width: calc(100% - 8px);
-  height: 4px;
-  margin-top: 12px;
+  width: calc(100% - 6px);
+  height: 5px;
+  margin: 13px 0 8px;
   appearance: none;
   border: 0;
   border-radius: 999px;
@@ -219,8 +230,14 @@ progress:indeterminate {
   }
 }
 
+progress + .card-footer {
+  margin-top: 0;
+}
+
 .settings {
-  gap: 16px;
+  gap: 14px;
+  padding: 4px 8px 16px 0;
+  mask-image: none;
 }
 
 .settings h2 {
@@ -231,7 +248,7 @@ progress:indeterminate {
 }
 
 .group {
-  padding: 6px 0;
+  padding: 4px 0;
   border-radius: 18px;
   background: var(--card);
 }
@@ -241,8 +258,10 @@ progress:indeterminate {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 4px 14px 4px 16px;
+  min-height: 48px;
+  padding: 0 14px 0 16px;
+  font-size: 15px;
+  line-height: 18px;
   border-radius: 14px;
   background: transparent;
   text-align: left;
@@ -261,25 +280,32 @@ progress:indeterminate {
 
 .row small {
   display: block;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
 .row .icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+}
+
+.row > .icon {
+  color: var(--muted);
 }
 
 .value {
+  font-size: 14px;
   color: var(--muted);
 }
 
 .field {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px 6px 12px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 4px 0 12px;
   border-radius: 10px;
+  font-size: 14px;
   background: var(--field);
 }
 
@@ -313,9 +339,9 @@ input[type="radio"] {
 input[role="switch"] {
   appearance: none;
   flex: none;
-  width: 42px;
-  height: 24px;
-  padding: 2px;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
   border-radius: 999px;
   background: var(--field);
   cursor: inherit;
@@ -341,23 +367,24 @@ input[role="switch"]:checked::before {
 
 input[type="range"] {
   appearance: none;
-  width: 140px;
+  width: 148px;
   height: 20px;
   background: transparent;
   cursor: inherit;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 7px;
+  height: 8px;
+  border: 1px solid var(--track-line);
   border-radius: 999px;
-  background: linear-gradient(to right, var(--accent) var(--filled), var(--field) var(--filled));
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--track) var(--filled));
 }
 
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 15px;
   height: 15px;
-  margin-top: -4px;
+  margin-top: -4.5px;
   border-radius: 50%;
   background: var(--accent);
 }

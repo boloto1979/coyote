@@ -65,6 +65,7 @@ export const api = {
   updateSettings: (patch: Partial<Settings>) => invoke<void>("update_settings", { patch }),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
   previewSound: () => invoke<void>("preview_sound"),
+  resize: (height: number) => invoke<void>("resize", { height }),
   hide: () => invoke<void>("hide"),
 };
 

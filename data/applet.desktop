@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Coyote
+Comment=News from the sites you chose
+Comment[pt_BR]=Novidades dos sites que você escolheu
+Exec=coyote-applet
+Icon=io.github.boloto1979.Coyote
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;News;RSS;
+StartupNotify=true
+NoDisplay=true
+X-CosmicApplet=true

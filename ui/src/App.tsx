@@ -12,8 +12,16 @@ const PARENT: Record<View, View | null> = {
   sites: "settings",
 };
 
+const HEIGHT: Record<View, number> = {
+  news: 580,
+  settings: 785,
+  sites: 580,
+};
+
 export function App() {
   const [view, setView] = useState<View>("news");
+
+  useEffect(() => void api.resize(HEIGHT[view]), [view]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

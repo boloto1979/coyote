@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
 
 use app_core::{ListenError, Voice};
 use app_voice::PiperVoice;
@@ -13,8 +13,14 @@ fn voice(body: &str) -> (TempDir, PiperVoice) {
     fs::create_dir_all(&programs).unwrap();
     fs::write(directory.path().join("pt_BR-faber-medium.onnx"), "").unwrap();
     let program = programs.join("piper");
-    fs::write(&program, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let source = program.with_extension("source");
+    fs::write(&source, format!("#!/bin/sh\n{body}\n")).unwrap();
+    let installed = Command::new("install")
+        .args(["-m", "755"])
+        .args([&source, &program])
+        .status()
+        .unwrap();
+    assert!(installed.success());
     let voice = PiperVoice::new(directory.path().to_owned());
     (directory, voice)
 }

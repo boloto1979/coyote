@@ -2,6 +2,7 @@ mod appearance;
 mod assets;
 mod autostart;
 mod background;
+mod bus;
 mod commands;
 mod listening;
 mod news;
@@ -18,10 +19,11 @@ use app_core::{Reader, product};
 use app_feeds::{Limits, WebFeeds};
 use app_locale::Language;
 use app_store::SqliteStore;
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use crate::assets::Assets;
 use crate::listening::Listening;
+use crate::window::Dismissal;
 
 pub type AppReader = Reader<WebFeeds, SqliteStore>;
 
@@ -51,8 +53,14 @@ fn main() {
             commands::update_settings,
             commands::set_autostart,
             commands::preview_sound,
+            commands::resize,
             commands::hide,
         ])
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Focused(false)) {
+                window::dismiss(window.app_handle());
+            }
+        })
         .setup(|app| setup(app.handle()))
         .build(tauri::generate_context!())
         .expect("application failed to start");
@@ -79,6 +87,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(reader);
     app.manage(Listening::new()?);
 
+    app.manage(Dismissal::default());
     window::create(app)?;
     match tray::create(app, &assets.icon_theme, has_news, language) {
         Ok(tray) => {
@@ -87,6 +96,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         Err(error) => eprintln!("tray unavailable: {error}"),
     }
     app.manage(assets);
+    match bus::serve(app) {
+        Ok(bus) => {
+            app.manage(bus);
+        }
+        Err(error) => eprintln!("bus unavailable: {error}"),
+    }
     appearance::watch(app.clone());
     background::start(app.clone());
 

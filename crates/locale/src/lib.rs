@@ -36,6 +36,14 @@ impl Language {
         }
     }
 
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Portuguese => LanguageChoice::Portuguese,
+            Self::English => LanguageChoice::English,
+        }
+        .as_str()
+    }
+
     pub fn text(self, key: &str) -> &'static str {
         self.texts().get(key).map_or("", String::as_str)
     }

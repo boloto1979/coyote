@@ -2,9 +2,9 @@ use app_core::{Error, RefreshReport};
 use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::AppReader;
 use crate::listening::Listening;
 use crate::tray::TrayHandle;
+use crate::{AppReader, bus};
 
 const CHANGED: &str = "news-changed";
 
@@ -20,6 +20,7 @@ pub async fn changed(app: &AppHandle) -> Result<(), Error> {
     if let Some(tray) = app.try_state::<TrayHandle>() {
         tray.set_has_news(!articles.is_empty()).await;
     }
+    bus::status_changed(app).await?;
     if let Err(error) = app.emit(CHANGED, ()) {
         eprintln!("event not delivered: {error}");
     }

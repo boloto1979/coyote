@@ -31,17 +31,26 @@ appid := "io.github.boloto1979.Coyote"
 prefix := env("HOME") / ".local"
 bin-dst := prefix / "bin" / name
 desktop-dst := prefix / "share/applications" / appid + ".desktop"
+applet-dst := prefix / "bin" / name + "-applet"
+applet-desktop-dst := prefix / "share/applications" / appid + ".Applet.desktop"
+service-dst := prefix / "share/dbus-1/services" / appid + ".service"
 icon-dst := prefix / "share/icons/hicolor/scalable/apps" / appid + ".svg"
 
 install-local: ui
     cargo build --release -p app-desktop
+    cargo build --release -p app-applet
     install -Dm0755 target/release/app-desktop {{bin-dst}}
     install -Dm0644 assets/images/coyote-icone.svg {{icon-dst}}
     install -Dm0644 data/app.desktop {{desktop-dst}}
     sed -i 's|^Exec=.*|Exec={{bin-dst}}|' {{desktop-dst}}
+    install -Dm0755 target/release/app-applet {{applet-dst}}
+    install -Dm0644 data/applet.desktop {{applet-desktop-dst}}
+    sed -i 's|^Exec=.*|Exec={{applet-dst}}|' {{applet-desktop-dst}}
+    install -Dm0644 data/app.service {{service-dst}}
+    sed -i 's|^Exec=.*|Exec={{bin-dst}} --background|' {{service-dst}}
 
 uninstall-local:
-    rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}}
+    rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}}
 
 voice-dir := env("HOME") / ".local/share" / name / "voice"
 voice := "pt_BR-faber-medium.onnx"
