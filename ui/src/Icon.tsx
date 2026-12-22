@@ -1,0 +1,20 @@
+import settings from "../../assets/icons/ajustes.svg";
+import forward from "../../assets/icons/avancar.svg";
+import open from "../../assets/icons/abrir.svg";
+import resume from "../../assets/icons/continuar.svg";
+import listen from "../../assets/icons/ouvir.svg";
+import stop from "../../assets/icons/parar.svg";
+import dismiss from "../../assets/icons/passar.svg";
+import pause from "../../assets/icons/pausar.svg";
+import back from "../../assets/icons/voltar.svg";
+
+const SOURCES = { settings, forward, open, resume, listen, stop, dismiss, pause, back };
+
+export type IconName = keyof typeof SOURCES;
+
+export function Icon({ name }: { name: IconName }) {
+  const mask = `url("${SOURCES[name]}")`;
+  return (
+    <span className="icon" aria-hidden="true" style={{ maskImage: mask, WebkitMaskImage: mask }} />
+  );
+}

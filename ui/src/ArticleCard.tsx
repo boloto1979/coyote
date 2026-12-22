@@ -1,8 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Article, Listening } from "./api";
+import { IconButton } from "./IconButton";
 import { ListeningControls } from "./ListeningControls";
-import { errorMessage, publishedLabel } from "./messages";
-import { SiteIcon } from "./SiteIcon";
+import { useText } from "./usePreferences";
 
 const DISMISS_DISTANCE = 110;
 const EXIT_MS = 160;
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function ArticleCard({ article, listening, failureCode, onDismiss, onListen, onOpen }: Props) {
+  const { t, date, error } = useText();
   const card = useRef<HTMLElement>(null);
   const start = useRef<number | null>(null);
   const [offset, setOffset] = useState(0);
@@ -82,33 +83,22 @@ export function ArticleCard({ article, listening, failureCode, onDismiss, onList
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
-      <SiteIcon url={article.site_icon_url} name={article.site_name} />
-      <div className="card-body">
-        <h2 title={article.title}>{article.title}</h2>
-        <p>
-          {publishedLabel(article.published_at)} · {article.site_name}
+      <h2 title={article.title}>{article.title}</h2>
+      {failureCode && (
+        <p className="failure" role="alert">
+          {error(failureCode)}
         </p>
-        {failureCode && (
-          <p className="failure" role="alert">
-            {errorMessage(failureCode)}
-          </p>
-        )}
-        {listening ? (
-          <ListeningControls listening={listening} />
-        ) : (
-          <div className="actions">
-            <button type="button" onClick={() => dismiss()}>
-              Passar
-            </button>
-            <button type="button" onClick={() => onListen(article.id)}>
-              Ouvir
-            </button>
-            <button type="button" className="primary" onClick={() => onOpen(article.id)}>
-              Abrir
-            </button>
-          </div>
-        )}
-      </div>
+      )}
+      {listening ? (
+        <ListeningControls listening={listening} onOpen={() => onOpen(article.id)} />
+      ) : (
+        <div className="card-footer">
+          <span>{date(article.published_at)}</span>
+          <IconButton icon="dismiss" label={t("news.dismiss")} onClick={() => dismiss()} />
+          <IconButton icon="listen" label={t("news.listen")} onClick={() => onListen(article.id)} />
+          <IconButton icon="open" label={t("news.open")} onClick={() => onOpen(article.id)} />
+        </div>
+      )}
     </article>
   );
 }

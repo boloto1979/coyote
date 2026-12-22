@@ -1,34 +1,51 @@
 import { api, type Listening } from "./api";
+import { IconButton } from "./IconButton";
+import { useText } from "./usePreferences";
 
 function clock(seconds: number): string {
   const total = Math.round(seconds);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export function ListeningControls({ listening }: { listening: Listening }) {
+interface Props {
+  listening: Listening;
+  onOpen: () => void;
+}
+
+export function ListeningControls({ listening, onOpen }: Props) {
+  const { t } = useText();
   const { phase, position, duration } = listening;
   const preparing = phase === "preparing";
+  const paused = phase === "paused";
 
   return (
-    <div className="listening">
+    <>
       <progress
-        aria-label="Progresso do áudio"
+        aria-label={t("listening.progress_label")}
         max={duration || 1}
         value={preparing ? undefined : position}
       />
-      <div className="actions">
+      <div className="card-footer">
         <span role="status">
-          {preparing ? "Preparando…" : `${clock(position)} de ${clock(duration)}`}
+          {preparing
+            ? t("listening.preparing")
+            : t("listening.progress", { position: clock(position), duration: clock(duration) })}
         </span>
         {!preparing && (
-          <button type="button" onClick={() => void api.togglePause()}>
-            {phase === "paused" ? "Continuar" : "Pausar"}
-          </button>
+          <IconButton
+            primary
+            icon={paused ? "resume" : "pause"}
+            label={t(paused ? "listening.resume" : "listening.pause")}
+            onClick={() => void api.togglePause()}
+          />
         )}
-        <button type="button" onClick={() => void api.stopListening()}>
-          {preparing ? "Cancelar" : "Parar"}
-        </button>
+        <IconButton
+          icon="stop"
+          label={t(preparing ? "listening.cancel" : "listening.stop")}
+          onClick={() => void api.stopListening()}
+        />
+        <IconButton icon="open" label={t("news.open")} onClick={onOpen} />
       </div>
-    </div>
+    </>
   );
 }

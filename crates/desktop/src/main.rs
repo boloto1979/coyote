@@ -7,6 +7,7 @@ mod listening;
 mod news;
 mod notification;
 mod playback;
+mod preferences;
 mod sound;
 mod tray;
 mod window;
@@ -15,6 +16,7 @@ use std::path::PathBuf;
 
 use app_core::{Reader, product};
 use app_feeds::{Limits, WebFeeds};
+use app_locale::Language;
 use app_store::SqliteStore;
 use tauri::{AppHandle, Manager, RunEvent};
 
@@ -45,8 +47,10 @@ fn main() {
             commands::listen,
             commands::toggle_pause,
             commands::stop_listening,
-            commands::settings,
-            commands::set_setting,
+            commands::preferences,
+            commands::update_settings,
+            commands::set_autostart,
+            commands::preview_sound,
             commands::hide,
         ])
         .setup(|app| setup(app.handle()))
@@ -71,11 +75,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     );
     let assets = Assets::install(&data_dir)?;
     let has_news = !reader.unread()?.is_empty();
+    let language = Language::resolve(reader.settings()?.language);
     app.manage(reader);
     app.manage(Listening::new()?);
 
     window::create(app)?;
-    match tray::create(app, &assets.icon_theme, has_news) {
+    match tray::create(app, &assets.icon_theme, has_news, language) {
         Ok(tray) => {
             app.manage(tray);
         }

@@ -7,6 +7,7 @@ pub mod ports;
 pub mod product;
 pub mod reader;
 pub mod schedule;
+pub mod settings;
 
 pub use day::EditionDay;
 pub use error::{Error, FeedError, StoreError};
@@ -15,3 +16,4 @@ pub use model::{Article, ArticleState, FeedEntry, FetchedFeed, NewArticle, NewSi
 pub use ports::{FeedSource, Repository};
 pub use reader::{Reader, RefreshReport};
 pub use schedule::{CheckOutcome, Schedule};
+pub use settings::{LanguageChoice, Settings, SettingsPatch, Theme};

@@ -1,27 +1,14 @@
-use app_core::{Article, ArticleState, CheckOutcome, Error, Site};
+use app_core::{Article, ArticleState, CheckOutcome, Error, SettingsPatch, Site};
 use chrono::Local;
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::appearance::{self, Appearance};
 use crate::listening::{Listening, Status};
-use crate::{AppReader, autostart, news, window};
+use crate::preferences::Preferences;
+use crate::{AppReader, autostart, news, preferences, sound, window};
 
 type CommandResult<T> = Result<T, String>;
-
-#[derive(Serialize)]
-pub struct Settings {
-    sound: bool,
-    autostart: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SettingKey {
-    Sound,
-    Autostart,
-}
 
 fn code(error: Error) -> String {
     error.to_code()
@@ -118,25 +105,30 @@ pub fn stop_listening(app: AppHandle, listening: State<'_, Listening>) {
 }
 
 #[tauri::command]
-pub fn settings(reader: State<'_, AppReader>) -> CommandResult<Settings> {
-    Ok(Settings {
-        sound: reader.sound_enabled().map_err(code)?,
-        autostart: autostart::is_enabled(),
-    })
+pub fn preferences(app: AppHandle) -> CommandResult<Preferences> {
+    preferences::current(&app).map_err(code)
 }
 
 #[tauri::command]
-pub fn set_setting(
+pub async fn update_settings(
+    app: AppHandle,
     reader: State<'_, AppReader>,
-    key: SettingKey,
-    enabled: bool,
+    patch: SettingsPatch,
 ) -> CommandResult<()> {
-    match key {
-        SettingKey::Sound => reader.set_sound_enabled(enabled).map_err(code),
-        SettingKey::Autostart => {
-            autostart::set_enabled(enabled).map_err(|_| "autostart_failed".to_owned())
-        }
-    }
+    reader.update_settings(&patch).map_err(code)?;
+    preferences::changed(&app).await.map_err(code)
+}
+
+#[tauri::command]
+pub async fn set_autostart(app: AppHandle, enabled: bool) -> CommandResult<()> {
+    autostart::set_enabled(enabled).map_err(|_| "autostart_failed".to_owned())?;
+    preferences::changed(&app).await.map_err(code)
+}
+
+#[tauri::command]
+pub fn preview_sound(reader: State<'_, AppReader>) -> CommandResult<()> {
+    sound::preview_news(reader.settings().map_err(code)?.volume);
+    Ok(())
 }
 
 #[tauri::command]

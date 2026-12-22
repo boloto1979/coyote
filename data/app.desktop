@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Coyote
-Comment=Novidades dos sites que você escolheu
+Comment=News from the sites you chose
+Comment[pt_BR]=Novidades dos sites que você escolheu
 Exec=coyote
 Icon=io.github.boloto1979.Coyote
 Terminal=false

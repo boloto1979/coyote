@@ -1,10 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Language } from "./text";
 
 export interface Article {
   id: number;
-  site_name: string;
-  site_icon_url: string | null;
   title: string;
   published_at: string | null;
 }
@@ -19,7 +18,6 @@ export interface Site {
 
 export interface Appearance {
   dark: boolean;
-  accent: [number, number, number] | null;
 }
 
 export interface Listening {
@@ -34,9 +32,20 @@ export interface ListeningFailure {
   code: string;
 }
 
+export type Theme = "system" | "light" | "dark";
+export type LanguageChoice = "system" | Language;
+
 export interface Settings {
+  theme: Theme;
+  language: LanguageChoice;
+  notification: boolean;
   sound: boolean;
+  volume: number;
+}
+
+export interface Preferences extends Settings {
   autostart: boolean;
+  active_language: Language;
 }
 
 export const api = {
@@ -52,8 +61,10 @@ export const api = {
   listen: (id: number) => invoke<void>("listen", { id }),
   togglePause: () => invoke<void>("toggle_pause"),
   stopListening: () => invoke<void>("stop_listening"),
-  settings: () => invoke<Settings>("settings"),
-  setSetting: (key: keyof Settings, enabled: boolean) => invoke<void>("set_setting", { key, enabled }),
+  preferences: () => invoke<Preferences>("preferences"),
+  updateSettings: (patch: Partial<Settings>) => invoke<void>("update_settings", { patch }),
+  setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
+  previewSound: () => invoke<void>("preview_sound"),
   hide: () => invoke<void>("hide"),
 };
 

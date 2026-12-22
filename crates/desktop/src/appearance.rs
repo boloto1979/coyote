@@ -10,19 +10,14 @@ const PREFERS_DARK: u32 = 1;
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Appearance {
     pub dark: bool,
-    pub accent: Option<(f64, f64, f64)>,
 }
 
 pub fn read() -> zbus::Result<Appearance> {
     let connection = Connection::session()?;
     let settings = settings(&connection)?;
     let scheme = value(&settings, "color-scheme").and_then(|value| u32::try_from(value).ok());
-    let accent = value(&settings, "accent-color")
-        .and_then(|value| <(f64, f64, f64)>::try_from(value).ok())
-        .filter(|(red, green, blue)| [red, green, blue].iter().all(|c| (0.0..=1.0).contains(*c)));
     Ok(Appearance {
         dark: scheme == Some(PREFERS_DARK),
-        accent,
     })
 }
 

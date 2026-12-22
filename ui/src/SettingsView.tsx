@@ -1,0 +1,130 @@
+import { useCallback, useState } from "react";
+import { api, type LanguageChoice, type Settings, type Theme } from "./api";
+import { IconButton } from "./IconButton";
+import { ChoiceRow, Group, LinkRow, SliderRow, SwitchRow } from "./SettingsRows";
+import { useLive } from "./useLive";
+import { usePreferences, useText } from "./usePreferences";
+
+const AI_NAME = "Claude";
+const LIST_LIMIT = 20;
+const THEMES: Theme[] = ["system", "light", "dark"];
+const LANGUAGE_NAMES = { "pt-BR": "Português (Brasil)", en: "English" };
+
+interface Props {
+  onBack: () => void;
+  onSites: () => void;
+}
+
+export function SettingsView({ onBack, onSites }: Props) {
+  const { t, count, error } = useText();
+  const preferences = usePreferences();
+  const [problem, setProblem] = useState<unknown>(null);
+  const report = useCallback((reason: unknown) => setProblem(reason), []);
+  const sites = useLive(api.sites, report);
+
+  const update = (patch: Partial<Settings>) => {
+    setProblem(null);
+    void api.updateSettings(patch).catch(report);
+  };
+
+  const changeVolume = useCallback(
+    (volume: number) => {
+      setProblem(null);
+      api.updateSettings({ volume }).then(api.previewSound).catch(report);
+    },
+    [report],
+  );
+
+  const changeAutostart = (enabled: boolean) => {
+    setProblem(null);
+    void api.setAutostart(enabled).catch(report);
+  };
+
+  const languages: { value: LanguageChoice; label: string }[] = [
+    { value: "system", label: t("settings.language.system") },
+    { value: "pt-BR", label: LANGUAGE_NAMES["pt-BR"] },
+    { value: "en", label: LANGUAGE_NAMES.en },
+  ];
+
+  return (
+    <>
+      <header>
+        <IconButton icon="back" label={t("settings.back")} onClick={onBack} />
+        <h1>{t("settings.title")}</h1>
+      </header>
+      {problem !== null && (
+        <p className="notice" role="status">
+          {error(problem)}
+        </p>
+      )}
+      <div className="list settings">
+        <Group title={t("settings.group.news")}>
+          <LinkRow
+            label={t("settings.sites")}
+            value={sites ? count("settings.sites_count", sites.length) : ""}
+            onClick={onSites}
+          />
+          <ChoiceRow
+            disabled
+            label={t("settings.limit")}
+            value="limit"
+            options={[{ value: "limit", label: count("settings.limit_count", LIST_LIMIT) }]}
+          />
+          <SwitchRow
+            disabled
+            label={t("settings.translate")}
+            detail={t("settings.uses_ai", { name: AI_NAME })}
+            checked={false}
+          />
+        </Group>
+        <Group title={t("settings.group.morning")}>
+          <SwitchRow
+            label={t("settings.notification")}
+            checked={preferences.notification}
+            onChange={(notification) => update({ notification })}
+          />
+          <SwitchRow
+            label={t("settings.sound")}
+            checked={preferences.sound}
+            disabled={!preferences.notification}
+            onChange={(sound) => update({ sound })}
+          />
+          <SliderRow
+            label={t("settings.volume")}
+            value={preferences.volume}
+            disabled={!preferences.notification || !preferences.sound}
+            onCommit={changeVolume}
+          />
+        </Group>
+        <Group title={t("settings.group.listening")}>
+          <ChoiceRow
+            disabled
+            label={t("settings.voice_speed")}
+            value="normal"
+            options={[{ value: "normal", label: t("settings.voice_speed.normal") }]}
+          />
+          <LinkRow disabled label={t("settings.ai")} value={AI_NAME} />
+        </Group>
+        <Group title={t("settings.group.general")}>
+          <ChoiceRow
+            label={t("settings.theme")}
+            value={preferences.theme}
+            options={THEMES.map((value) => ({ value, label: t(`settings.theme.${value}`) }))}
+            onChange={(theme) => update({ theme })}
+          />
+          <ChoiceRow
+            label={t("settings.language")}
+            value={preferences.language}
+            options={languages}
+            onChange={(language) => update({ language })}
+          />
+          <SwitchRow
+            label={t("settings.autostart")}
+            checked={preferences.autostart}
+            onChange={changeAutostart}
+          />
+        </Group>
+      </div>
+    </>
+  );
+}

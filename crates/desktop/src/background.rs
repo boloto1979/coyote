@@ -31,10 +31,14 @@ async fn tick(app: &AppHandle, schedule: &mut Schedule) -> Result<(), Error> {
     let report = news::refresh(app).await?;
     schedule.record(&now, report.outcome);
     if reader.should_notify(&report, &now)? {
-        match notification::send(app.clone(), report.added, reader.sound_enabled()?).await {
-            Ok(()) => reader.confirm_notified(&now)?,
-            Err(error) => eprintln!("notification failed: {error}"),
+        let settings = reader.settings()?;
+        if settings.notification
+            && let Err(error) = notification::send(app.clone(), report.added, settings).await
+        {
+            eprintln!("notification failed: {error}");
+            return Ok(());
         }
+        reader.confirm_notified(&now)?;
     }
     Ok(())
 }

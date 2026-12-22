@@ -1,18 +1,18 @@
+mod settings;
+
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use app_core::{
-    Article, ArticleState, EditionDay, FeedError, NewArticle, NewSite, Repository, Site, StoreError,
+    Article, ArticleState, EditionDay, FeedError, NewArticle, NewSite, Repository, Settings,
+    SettingsPatch, Site, StoreError,
 };
 use chrono::DateTime;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_initial.sql")];
 const LAST_NOTIFIED_DAY: &str = "last_notified_day";
-const SOUND: &str = "sound";
-const ON: &str = "on";
-const OFF: &str = "off";
 const ARTICLE_COLUMNS: &str = "articles.id, articles.site_id, sites.name, sites.icon_url, \
      articles.title, articles.link, articles.published_at";
 
@@ -57,17 +57,6 @@ impl SqliteStore {
                 row.get(0)
             })
             .optional()
-            .map_err(failure)
-    }
-
-    fn set_setting(&self, key: &str, value: &str) -> Result<(), StoreError> {
-        self.connection()
-            .execute(
-                "INSERT INTO settings (key, value) VALUES (?1, ?2)
-                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                [key, value],
-            )
-            .map(drop)
             .map_err(failure)
     }
 }
@@ -210,16 +199,41 @@ impl Repository for SqliteStore {
     }
 
     fn set_last_notified_day(&self, day: EditionDay) -> Result<(), StoreError> {
-        self.set_setting(LAST_NOTIFIED_DAY, &day.to_string())
+        write_setting(&self.connection(), LAST_NOTIFIED_DAY, &day.to_string())
     }
 
-    fn sound_enabled(&self) -> Result<bool, StoreError> {
-        Ok(self.setting(SOUND)?.as_deref() != Some(OFF))
+    fn settings(&self) -> Result<Settings, StoreError> {
+        let connection = self.connection();
+        let mut statement = connection
+            .prepare("SELECT key, value FROM settings")
+            .map_err(failure)?;
+        let values = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(failure)?
+            .collect::<Result<_, _>>()
+            .map_err(failure)?;
+        Ok(settings::read(&values))
     }
 
-    fn set_sound_enabled(&self, enabled: bool) -> Result<(), StoreError> {
-        self.set_setting(SOUND, if enabled { ON } else { OFF })
+    fn update_settings(&self, patch: &SettingsPatch) -> Result<(), StoreError> {
+        let mut connection = self.connection();
+        let transaction = connection.transaction().map_err(failure)?;
+        for (key, value) in settings::changes(patch) {
+            write_setting(&transaction, key, &value)?;
+        }
+        transaction.commit().map_err(failure)
     }
+}
+
+fn write_setting(connection: &Connection, key: &str, value: &str) -> Result<(), StoreError> {
+    connection
+        .execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            [key, value],
+        )
+        .map(drop)
+        .map_err(failure)
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), StoreError> {

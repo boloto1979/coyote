@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 app-core = { path = "crates/core" }
 app-feeds = { path = "crates/feeds" }
+app-locale = { path = "crates/locale" }
 app-narrator = { path = "crates/narrator" }
 app-process = { path = "crates/process" }
 app-store = { path = "crates/store" }

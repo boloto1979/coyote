@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use app_core::{
     ArticleState, CheckOutcome, EditionDay, Error, FeedEntry, FeedError, FeedSource, FetchedFeed,
-    NewSite, Reader, RefreshReport, Schedule,
+    LanguageChoice, NewSite, Reader, RefreshReport, Schedule, Settings, SettingsPatch, Theme,
 };
 use app_store::SqliteStore;
 use chrono::{DateTime, FixedOffset, TimeDelta};
@@ -124,13 +124,13 @@ async fn daily_limit_is_shared_between_sites() {
     }
 
     let report = reader.refresh(&at("2026-12-22T08:00")).await.unwrap();
-    assert_eq!(report, completed(30));
+    assert_eq!(report, completed(20));
     for site in ["a", "b", "c", "d", "e"] {
         let count = titles(&reader)
             .iter()
             .filter(|title| title.starts_with(site))
             .count();
-        assert_eq!(count, 6);
+        assert_eq!(count, 4);
     }
 }
 
@@ -268,12 +268,46 @@ fn schedule_covers_boot_offline_quiet_day_and_turnover() {
 }
 
 #[test]
-fn sound_starts_on_and_can_be_turned_off() {
+fn settings_start_with_defaults_and_change_one_by_one() {
     let feeds = FakeFeeds::default();
     let reader = reader(&feeds);
-    assert!(reader.sound_enabled().unwrap());
-    reader.set_sound_enabled(false).unwrap();
-    assert!(!reader.sound_enabled().unwrap());
-    reader.set_sound_enabled(true).unwrap();
-    assert!(reader.sound_enabled().unwrap());
+    let defaults = Settings::default();
+    assert_eq!(reader.settings().unwrap(), defaults);
+
+    let update = |patch: SettingsPatch| reader.update_settings(&patch).unwrap();
+    update(SettingsPatch {
+        theme: Some(Theme::Dark),
+        volume: Some(250),
+        ..Default::default()
+    });
+    update(SettingsPatch {
+        language: Some(LanguageChoice::English),
+        sound: Some(false),
+        ..Default::default()
+    });
+    assert_eq!(
+        reader.settings().unwrap(),
+        Settings {
+            theme: Theme::Dark,
+            language: LanguageChoice::English,
+            notification: true,
+            sound: false,
+            volume: 100,
+        }
+    );
+}
+
+#[test]
+fn settings_survive_reopening() {
+    let path = std::env::temp_dir().join(format!("settings-{}.db", std::process::id()));
+    let feeds = FakeFeeds::default();
+    Reader::new(&feeds, SqliteStore::open(&path).unwrap())
+        .update_settings(&SettingsPatch {
+            notification: Some(false),
+            ..Default::default()
+        })
+        .unwrap();
+    let reopened = Reader::new(&feeds, SqliteStore::open(&path).unwrap());
+    assert!(!reopened.settings().unwrap().notification);
+    std::fs::remove_file(path).unwrap();
 }

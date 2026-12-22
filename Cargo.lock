@@ -153,6 +153,7 @@ version = "0.1.0"
 dependencies = [
  "app-core",
  "app-feeds",
+ "app-locale",
  "app-narrator",
  "app-store",
  "app-voice",
@@ -187,6 +188,15 @@ dependencies = [
  "tokio",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "app-locale"
+version = "0.1.0"
+dependencies = [
+ "app-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

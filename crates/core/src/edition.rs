@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use crate::model::NewArticle;
 
 pub const MAX_PER_SITE: usize = 10;
-pub const MAX_PER_DAY: usize = 30;
+pub const MAX_PER_DAY: usize = 20;
 
 pub fn select(candidates: Vec<Vec<NewArticle>>, used: &[(i64, usize)]) -> Vec<NewArticle> {
     let mut used_by_site: HashMap<i64, usize> = used.iter().copied().collect();

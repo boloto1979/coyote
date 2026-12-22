@@ -1,21 +1,21 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { IconButton } from "./IconButton";
-import { errorMessage } from "./messages";
-import { SettingsSection } from "./SettingsSection";
 import { SiteIcon } from "./SiteIcon";
 import { useLive } from "./useLive";
+import { useText } from "./usePreferences";
 
 export function SitesView({ onBack }: { onBack: () => void }) {
   const [address, setAddress] = useState("");
   const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState("");
-  const report = useCallback((error: unknown) => setNotice(errorMessage(error)), []);
+  const { t, error } = useText();
+  const [failure, setFailure] = useState<unknown>(null);
+  const report = useCallback((reason: unknown) => setFailure(reason), []);
   const sites = useLive(api.sites, report);
 
   const add = (event: FormEvent) => {
     event.preventDefault();
-    setNotice("");
+    setFailure(null);
     setAdding(true);
     api
       .addSite(address)
@@ -26,44 +26,43 @@ export function SitesView({ onBack }: { onBack: () => void }) {
   return (
     <>
       <header>
-        <IconButton icon="back" label="Voltar" onClick={onBack} />
-        <h1>Meus sites</h1>
+        <IconButton icon="back" label={t("settings.back")} onClick={onBack} />
+        <h1>{t("sites.title")}</h1>
       </header>
       <form onSubmit={add}>
         <input
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          placeholder="Cole o endereço do site"
-          aria-label="Endereço do site"
+          placeholder={t("sites.placeholder")}
+          aria-label={t("sites.address")}
           autoFocus
           spellCheck={false}
         />
         <button type="submit" className="primary" disabled={adding || !address.trim()}>
-          {adding ? "Buscando…" : "Adicionar"}
+          {t(adding ? "sites.adding" : "sites.add")}
         </button>
       </form>
-      {notice && (
+      {failure !== null && (
         <p className="notice" role="status">
-          {notice}
+          {error(failure)}
         </p>
       )}
       <ul className="list">
         {sites?.map((site) => (
           <li key={site.id} className="site">
             <SiteIcon url={site.icon_url} name={site.name} />
-            <div className="card-body">
+            <div className="site-body">
               <strong>{site.name}</strong>
-              <p>{site.last_error ? errorMessage(site.last_error) : new URL(site.feed_url).host}</p>
+              <p>{site.last_error ? error(site.last_error) : new URL(site.feed_url).host}</p>
             </div>
             <IconButton
-              icon="close"
-              label={`Remover ${site.name}`}
+              icon="dismiss"
+              label={t("sites.remove", { name: site.name })}
               onClick={() => void api.removeSite(site.id).catch(report)}
             />
           </li>
         ))}
       </ul>
-      <SettingsSection onError={report} />
     </>
   );
 }

@@ -8,6 +8,7 @@ use crate::error::{Error, StoreError};
 use crate::model::{Article, ArticleState, FeedEntry, NewArticle, Site};
 use crate::ports::{FeedSource, Repository};
 use crate::schedule::CheckOutcome;
+use crate::settings::{Settings, SettingsPatch};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefreshReport {
@@ -114,12 +115,12 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
         Ok(self.repository.set_last_notified_day(EditionDay::of(now))?)
     }
 
-    pub fn sound_enabled(&self) -> Result<bool, Error> {
-        Ok(self.repository.sound_enabled()?)
+    pub fn settings(&self) -> Result<Settings, Error> {
+        Ok(self.repository.settings()?)
     }
 
-    pub fn set_sound_enabled(&self, enabled: bool) -> Result<(), Error> {
-        Ok(self.repository.set_sound_enabled(enabled)?)
+    pub fn update_settings(&self, patch: &SettingsPatch) -> Result<(), Error> {
+        Ok(self.repository.update_settings(patch)?)
     }
 
     fn publish(

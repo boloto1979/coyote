@@ -3,6 +3,7 @@ use std::future::Future;
 use crate::day::EditionDay;
 use crate::error::{FeedError, StoreError};
 use crate::model::{Article, ArticleState, FetchedFeed, NewArticle, NewSite, Site};
+use crate::settings::{Settings, SettingsPatch};
 
 pub trait FeedSource: Send + Sync {
     fn discover(
@@ -28,6 +29,6 @@ pub trait Repository: Send + Sync {
 
     fn last_notified_day(&self) -> Result<Option<EditionDay>, StoreError>;
     fn set_last_notified_day(&self, day: EditionDay) -> Result<(), StoreError>;
-    fn sound_enabled(&self) -> Result<bool, StoreError>;
-    fn set_sound_enabled(&self, enabled: bool) -> Result<(), StoreError>;
+    fn settings(&self) -> Result<Settings, StoreError>;
+    fn update_settings(&self, patch: &SettingsPatch) -> Result<(), StoreError>;
 }
