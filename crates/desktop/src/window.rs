@@ -10,7 +10,8 @@ use app_core::product;
 const LABEL: &str = "main";
 const WIDTH: i32 = 392;
 const HEIGHT: i32 = 580;
-const MARGIN: i32 = 8;
+const TOP_MARGIN: i32 = 8;
+const RIGHT_MARGIN: i32 = 48;
 const RESERVED_HEIGHT: i32 = 72;
 const DISMISSAL_GRACE: Duration = Duration::from_millis(400);
 
@@ -103,9 +104,9 @@ fn anchor(window: &WebviewWindow) -> tauri::Result<()> {
     surface.set_namespace(product::SLUG);
     surface.set_layer(Layer::Top);
     surface.set_keyboard_mode(KeyboardMode::OnDemand);
-    for edge in [Edge::Top, Edge::Right] {
+    for (edge, margin) in [(Edge::Top, TOP_MARGIN), (Edge::Right, RIGHT_MARGIN)] {
         surface.set_anchor(edge, true);
-        surface.set_layer_shell_margin(edge, MARGIN);
+        surface.set_layer_shell_margin(edge, margin);
     }
     surface.set_default_size(WIDTH, HEIGHT);
     surface.set_size_request(WIDTH, HEIGHT);
