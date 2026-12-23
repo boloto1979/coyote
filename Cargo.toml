@@ -20,7 +20,7 @@ chrono = { version = "0.4", features = ["serde"] }
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 url = "2"
 
 [workspace.lints.rust]

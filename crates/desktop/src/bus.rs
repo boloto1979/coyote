@@ -1,9 +1,11 @@
 use app_core::{Error, product};
 use app_locale::Language;
 use tauri::{AppHandle, Manager};
+use tokio::sync::watch;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, connection, fdo, interface};
 
+use crate::listening::Listening;
 use crate::{AppReader, news, window};
 
 const PATH: &str = "/io/github/boloto1979/Coyote";
@@ -35,6 +37,13 @@ impl ReaderService {
         status(&self.app).map_err(|error| fdo::Error::Failed(error.to_string()))
     }
 
+    fn speaking(&self) -> bool {
+        *self.app.state::<Listening>().speaking().borrow()
+    }
+
+    #[zbus(signal)]
+    async fn speaking_changed(emitter: &SignalEmitter<'_>, speaking: bool) -> zbus::Result<()>;
+
     #[zbus(signal)]
     async fn status_changed(
         emitter: &SignalEmitter<'_>,
@@ -47,14 +56,30 @@ pub struct BusHandle(Connection);
 
 pub fn serve(app: &AppHandle) -> zbus::Result<BusHandle> {
     let service = ReaderService { app: app.clone() };
-    tauri::async_runtime::block_on(async {
+    let connection = tauri::async_runtime::block_on(async {
         connection::Builder::session()?
             .serve_at(PATH, service)?
             .name(product::ID)?
             .build()
             .await
-    })
-    .map(BusHandle)
+    })?;
+    let speaking = app.state::<Listening>().speaking();
+    tauri::async_runtime::spawn(forward_speaking(connection.clone(), speaking));
+    Ok(BusHandle(connection))
+}
+
+async fn forward_speaking(connection: Connection, mut speaking: watch::Receiver<bool>) {
+    while speaking.changed().await.is_ok() {
+        let current = *speaking.borrow_and_update();
+        if let Err(error) = emit_speaking(&connection, current).await {
+            eprintln!("speaking not announced: {error}");
+        }
+    }
+}
+
+async fn emit_speaking(connection: &Connection, speaking: bool) -> zbus::Result<()> {
+    let emitter = SignalEmitter::new(connection, PATH)?;
+    ReaderService::speaking_changed(&emitter, speaking).await
 }
 
 pub async fn status_changed(app: &AppHandle) -> Result<(), Error> {

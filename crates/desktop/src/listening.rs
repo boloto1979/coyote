@@ -9,6 +9,7 @@ use app_voice::PiperVoice;
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::sync::watch;
 
 use crate::playback::{self, Control, Ending, Progress};
 use crate::recordings::Recordings;
@@ -64,6 +65,7 @@ pub struct Listening {
     storyteller: Storyteller<WebArticles, Claude, PiperVoice>,
     recordings: Recordings,
     session: Mutex<Session>,
+    speaking: watch::Sender<bool>,
 }
 
 impl Listening {
@@ -76,11 +78,16 @@ impl Listening {
             ),
             recordings,
             session: Mutex::default(),
+            speaking: watch::Sender::new(false),
         })
     }
 
     pub fn status(&self) -> Option<Status> {
         self.session().status.clone()
+    }
+
+    pub fn speaking(&self) -> watch::Receiver<bool> {
+        self.speaking.subscribe()
     }
 
     pub fn is_about(&self, article_id: i64) -> bool {
@@ -99,7 +106,7 @@ impl Listening {
             position: 0.0,
             duration: 0.0,
         });
-        emit(app, CHANGED, &session.status);
+        self.announce(app, &session);
         session.task = Some(tauri::async_runtime::spawn(prepare(
             app.clone(),
             session.id,
@@ -133,7 +140,7 @@ impl Listening {
         let mut session = self.session();
         if session.status.as_ref().is_some_and(condition) {
             session.end();
-            emit(app, CHANGED, &session.status);
+            self.announce(app, &session);
         }
     }
 
@@ -146,6 +153,16 @@ impl Listening {
             eprintln!("recording not saved: {error}");
         }
         Ok(audio)
+    }
+
+    fn announce(&self, app: &AppHandle, session: &Session) {
+        let speaking = session
+            .status
+            .as_ref()
+            .is_some_and(|status| status.phase == Phase::Playing);
+        self.speaking
+            .send_if_modified(|current| std::mem::replace(current, speaking) != speaking);
+        emit(app, CHANGED, &session.status);
     }
 
     fn attach(&self, id: u64) -> Option<Receiver<Control>> {
@@ -171,7 +188,7 @@ impl Listening {
             status.position = progress.position.as_secs_f64();
             status.duration = progress.duration.as_secs_f64();
         }
-        emit(app, CHANGED, &session.status);
+        self.announce(app, &session);
     }
 
     fn finish(&self, app: &AppHandle, id: u64) -> bool {
@@ -179,7 +196,7 @@ impl Listening {
         let current = session.id == id;
         if current {
             session.end();
-            emit(app, CHANGED, &session.status);
+            self.announce(app, &session);
         }
         current
     }

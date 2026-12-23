@@ -12,6 +12,7 @@ const RETRY: Duration = Duration::from_secs(5);
 pub struct Status {
     pub running: bool,
     pub unread: u32,
+    pub speaking: bool,
     pub language: Language,
 }
 
@@ -20,16 +21,18 @@ impl Default for Status {
         Self {
             running: false,
             unread: 0,
+            speaking: false,
             language: Language::resolve(LanguageChoice::System),
         }
     }
 }
 
 impl Status {
-    fn running(unread: u32, language: &str) -> Self {
+    fn running(unread: u32, language: &str, speaking: bool) -> Self {
         Self {
             running: true,
             unread,
+            speaking,
             language: Language::resolve(LanguageChoice::parse(language).unwrap_or_default()),
         }
     }
@@ -52,6 +55,9 @@ trait Reader {
     fn refresh(&self) -> zbus::Result<()>;
     fn quit(&self) -> zbus::Result<()>;
     fn status(&self) -> zbus::Result<(u32, String)>;
+    fn speaking(&self) -> zbus::Result<bool>;
+    #[zbus(signal)]
+    fn speaking_changed(&self, speaking: bool) -> zbus::Result<()>;
     #[zbus(signal)]
     fn status_changed(&self, unread: u32, language: String) -> zbus::Result<()>;
 }
@@ -81,21 +87,27 @@ async fn watch(output: &mut Sender<Status>) -> zbus::Result<()> {
     let connection = zbus::Connection::session().await?;
     let reader = ReaderProxy::new(&connection).await?;
     let mut changes = reader.receive_status_changed().await?;
+    let mut voices = reader.receive_speaking_changed().await?;
     let mut owners = reader.inner().receive_owner_changed().await?;
     let name = BusName::try_from(product::ID)?;
     let running = DBusProxy::new(&connection)
         .await?
         .name_has_owner(name)
         .await?;
-    publish(output, current(&reader, running).await?).await;
+    let mut status = current(&reader, running).await?;
+    publish(output, status).await;
 
     loop {
-        let status = tokio::select! {
+        status = tokio::select! {
             Some(owner) = owners.next() => current(&reader, owner.is_some()).await?,
             Some(change) = changes.next() => {
                 let change = change.args()?;
-                Status::running(change.unread, &change.language)
+                Status::running(change.unread, &change.language, status.speaking)
             }
+            Some(voice) = voices.next() => Status {
+                speaking: voice.args()?.speaking,
+                ..status
+            },
             else => return Ok(()),
         };
         publish(output, status).await;
@@ -107,7 +119,8 @@ async fn current(reader: &ReaderProxy<'_>, running: bool) -> zbus::Result<Status
         return Ok(Status::default());
     }
     let (unread, language) = reader.status().await?;
-    Ok(Status::running(unread, &language))
+    let speaking = reader.speaking().await.unwrap_or(false);
+    Ok(Status::running(unread, &language, speaking))
 }
 
 async fn publish(output: &mut Sender<Status>, status: Status) {

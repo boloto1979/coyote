@@ -1,7 +1,9 @@
+use std::time::Duration;
+
 use app_core::product;
 use cosmic::app::{Core, Task};
 use cosmic::iced::platform_specific::shell::wayland::commands::popup::destroy_popup;
-use cosmic::iced::{Subscription, window};
+use cosmic::iced::{Subscription, time, window};
 use cosmic::widget::{column, icon, mouse_area, text};
 use cosmic::{Element, applet};
 
@@ -9,16 +11,25 @@ use crate::reader::{self, Request, Status};
 
 const IDLE_ICON: &[u8] = include_bytes!("../../../assets/images/tray.svg");
 const NEWS_ICON: &[u8] = include_bytes!("../../../assets/images/tray-new.svg");
+const SPEAKING_ICONS: [&[u8]; 4] = [
+    include_bytes!("../../../assets/images/tray-speaking-1.svg"),
+    include_bytes!("../../../assets/images/tray-speaking-2.svg"),
+    include_bytes!("../../../assets/images/tray-speaking-3.svg"),
+    include_bytes!("../../../assets/images/tray-speaking-4.svg"),
+];
+const FRAME_INTERVAL: Duration = Duration::from_millis(220);
 
 pub struct NewsApplet {
     core: Core,
     status: Status,
+    frame: usize,
     menu: Option<window::Id>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Message {
     StatusChanged(Status),
+    FrameElapsed,
     Requested(Request),
     Answered,
     MenuToggled,
@@ -27,6 +38,16 @@ pub enum Message {
 }
 
 impl NewsApplet {
+    fn icon(&self) -> &'static [u8] {
+        if self.status.speaking {
+            SPEAKING_ICONS[self.frame]
+        } else if self.status.unread > 0 {
+            NEWS_ICON
+        } else {
+            IDLE_ICON
+        }
+    }
+
     fn tooltip(&self) -> String {
         let Status {
             unread, language, ..
@@ -78,6 +99,7 @@ impl cosmic::Application for NewsApplet {
         let applet = Self {
             core,
             status: Status::default(),
+            frame: 0,
             menu: None,
         };
         (applet, Task::none())
@@ -98,6 +120,7 @@ impl cosmic::Application for NewsApplet {
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::StatusChanged(status) => self.status = status,
+            Message::FrameElapsed => self.frame = (self.frame + 1) % SPEAKING_ICONS.len(),
             Message::Requested(request) => {
                 let send = cosmic::task::future(async move {
                     if let Err(error) = reader::send(request).await {
@@ -123,15 +146,10 @@ impl cosmic::Application for NewsApplet {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let source = if self.status.unread > 0 {
-            NEWS_ICON
-        } else {
-            IDLE_ICON
-        };
         let button = self
             .core
             .applet
-            .icon_button_from_handle(icon::from_svg_bytes(source).symbolic(true))
+            .icon_button_from_handle(icon::from_svg_bytes(self.icon()).symbolic(true))
             .on_press(Message::Requested(Request::Toggle));
         let content = self.core.applet.applet_tooltip(
             mouse_area(button).on_right_press(Message::MenuToggled),
@@ -159,10 +177,46 @@ impl cosmic::Application for NewsApplet {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        Subscription::run(reader::statuses).map(Message::StatusChanged)
+        let statuses = Subscription::run(reader::statuses).map(Message::StatusChanged);
+        if !self.status.speaking {
+            return statuses;
+        }
+        let frames = time::every(FRAME_INTERVAL).map(|_| Message::FrameElapsed);
+        Subscription::batch([statuses, frames])
     }
 
     fn style(&self) -> Option<cosmic::iced::theme::Style> {
         Some(applet::style())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cosmic::Application;
+
+    use super::*;
+
+    #[test]
+    fn icon_moves_only_while_speaking() {
+        let (mut applet, _) = NewsApplet::init(Core::default(), ());
+        assert_eq!(applet.icon(), IDLE_ICON);
+
+        let status = Status {
+            running: true,
+            unread: 2,
+            ..Status::default()
+        };
+        let speaking = Status {
+            speaking: true,
+            ..status
+        };
+        let _ = applet.update(Message::StatusChanged(speaking));
+        for expected in SPEAKING_ICONS.iter().chain(&SPEAKING_ICONS[..1]) {
+            assert_eq!(applet.icon(), *expected);
+            let _ = applet.update(Message::FrameElapsed);
+        }
+
+        let _ = applet.update(Message::StatusChanged(status));
+        assert_eq!(applet.icon(), NEWS_ICON);
     }
 }
