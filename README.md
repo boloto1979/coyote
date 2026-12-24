@@ -43,9 +43,9 @@ no infinite scroll.
 
 ## Install
 
-There are no packages yet, so Coyote is installed from source. It runs on
-recent distributions, such as Pop!_OS 24.04, Fedora, Arch, openSUSE Tumbleweed
-and Debian 13.
+There are no published packages yet, so Coyote is installed from source, or from
+a `.deb` or `.rpm` you build with `just package`. It runs on Ubuntu 22.04,
+Debian 12, Pop!_OS 24.04 and newer, Fedora, Arch and openSUSE Tumbleweed.
 
 | Desktop | Window | Opens from |
 |---|---|---|
@@ -92,10 +92,10 @@ with the computer** in Coyote's settings.
 
 | Feature | Needs |
 |---|---|
-| Listen | [Claude Code](https://claude.com/claude-code), signed in, and the voice: `just setup-voice` |
+| Listen | [Claude Code](https://claude.com/claude-code), signed in, and the voice: `just setup-voice`, or `coyote-setup-voice` if you installed a package |
 | Translate titles | [Claude Code](https://claude.com/claude-code), signed in |
 
-`just setup-voice` needs Python 3 with `venv` and downloads
+The voice setup needs Python 3 with `venv` and `curl`, and downloads
 [Piper](https://github.com/OHF-Voice/piper1-gpl) and a Brazilian Portuguese
 voice, about 270 MB. Both features count toward your Claude plan's usage.
 
@@ -180,6 +180,7 @@ flowchart LR
 | `just test` | All tests |
 | `just cli list` | Runs the command line, here listing the stories |
 | `just install-local` | Installs into `~/.local` |
+| `just package` | Builds the `.deb` and `.rpm` into `target/packages`, inside a disposable Docker container |
 | `just install-app` | Installs only the app, without the COSMIC applet |
 
 `just run` and `just cli` use your real data. Set `APP_DATA_DIR` for the app, or

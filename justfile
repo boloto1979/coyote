@@ -65,15 +65,20 @@ install-applet:
 uninstall-local:
     rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}} {{autostart-dst}}
 
-voice-dir := env("HOME") / ".local/share" / name / "voice"
-voice := "pt_BR-faber-medium.onnx"
-voice-url := "https://huggingface.co/rhasspy/piper-voices/resolve/97f2183611472245675bc257b5849a85ad0e853e/pt/pt_BR/faber/medium"
-
 setup-voice:
-    mkdir -p {{voice-dir}}
-    python3 -m venv {{voice-dir}}/venv
-    {{voice-dir}}/venv/bin/pip install -q piper-tts==1.9.2
-    curl -fL -o {{voice-dir}}/{{voice}} {{voice-url}}/{{voice}}
-    curl -fL -o {{voice-dir}}/{{voice}}.json {{voice-url}}/{{voice}}.json
-    echo "75e913eb463db0b6ac7ddf68d3e4c9ac19ace36dc3b710a81039b448352b8ffc  {{voice-dir}}/{{voice}}" | sha256sum -c
-    echo "6b6801319e5a70aa4d75c63343515f55d1cd671ecd1ac511586bc16216812261  {{voice-dir}}/{{voice}}.json" | sha256sum -c
+    packaging/setup-voice.sh
+
+package:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    image=ubuntu:22.04
+    had_image=$(docker images -q "$image")
+    cleanup() { [ -n "$had_image" ] || docker rmi "$image" > /dev/null; }
+    trap cleanup EXIT
+    mkdir -p target/packages
+    docker run --rm --init \
+        -e OWNER="$(id -u):$(id -g)" \
+        -v "$PWD:/source:ro" \
+        -v "$PWD/target/packages:/packages" \
+        "$image" /source/packaging/build.sh
+    ls -lh target/packages

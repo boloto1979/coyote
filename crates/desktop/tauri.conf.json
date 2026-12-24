@@ -9,5 +9,5 @@
       "csp": "default-src 'self'; img-src 'self' https: http:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
     }
   },
-  "bundle": { "active": true, "targets": ["deb"], "icon": ["../../assets/images/coyote-icone-1024.png"] }
+  "bundle": { "active": false, "icon": ["../../assets/images/coyote-icone-1024.png"] }
 }
