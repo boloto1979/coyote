@@ -1,19 +1,10 @@
 use app_core::Error;
 use app_locale::Language;
-use app_narrator::Claude;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{AppReader, assistant, news};
 
 const FAILED: &str = "translation-failed";
-
-pub struct Translation(Claude);
-
-impl Default for Translation {
-    fn default() -> Self {
-        Self(assistant::installed())
-    }
-}
 
 pub fn start(app: &AppHandle) {
     let app = app.clone();
@@ -35,7 +26,7 @@ async fn translate(app: &AppHandle) -> Result<(), Error> {
     }
     let language = Language::resolve(settings.language).code();
     let translated = reader
-        .translate(&app.state::<Translation>().0, language)
+        .translate(&assistant::chosen(settings.assistant), language)
         .await?;
     if translated > 0 {
         news::changed(app).await?;

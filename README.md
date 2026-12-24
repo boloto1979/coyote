@@ -93,12 +93,13 @@ with the computer** in Coyote's settings.
 
 | Feature | Needs |
 |---|---|
-| Listen | [Claude Code](https://claude.com/claude-code), signed in, and the voice: `just setup-voice`, or `coyote-setup-voice` if you installed a package |
-| Translate titles | [Claude Code](https://claude.com/claude-code), signed in |
+| Listen | [Claude Code](https://claude.com/claude-code) or [Antigravity CLI](https://antigravity.google/product/antigravity-cli/), signed in, and the voice: `just setup-voice`, or `coyote-setup-voice` if you installed a package |
+| Translate titles | [Claude Code](https://claude.com/claude-code) or [Antigravity CLI](https://antigravity.google/product/antigravity-cli/), signed in |
 
 The voice setup needs Python 3 with `venv` and `curl`, and downloads
 [Piper](https://github.com/OHF-Voice/piper1-gpl) and a Brazilian Portuguese
-voice, about 270 MB. Both features count toward your Claude plan's usage.
+voice, about 270 MB. Claude is the default; choose the other in **Settings →
+Artificial intelligence**. Both features count toward that plan's usage.
 
 <details>
 <summary><strong>Uninstall</strong></summary>
@@ -137,7 +138,7 @@ Coyote has no server, account or telemetry. Everything is stored in a SQLite
 file on your computer. It connects to:
 
 - **your sites**, to read their feeds, icons and the articles you listen to;
-- **Claude**, only if you use it: the text of an article when you press Listen,
+- **Claude or Antigravity**, whichever you chose and only if you use it: the text of an article when you press Listen,
   the text of each story in turn when you press Listen to all, and the headlines when Translate titles is on.
 
 ## Architecture
@@ -153,7 +154,7 @@ flowchart LR
   desktop --> core(["core<br/>rules and ports"])
   feeds["feeds<br/>RSS and Atom"] --> core
   store["store<br/>SQLite"] --> core
-  narrator["narrator<br/>Claude"] --> core
+  narrator["narrator<br/>Claude, Antigravity"] --> core
   voice["voice<br/>Piper"] --> core
 ```
 
@@ -208,5 +209,6 @@ languages, so extend it to cover yours.
 [Piper](https://github.com/OHF-Voice/piper1-gpl) ·
 [Figtree](https://github.com/erikdkennedy/figtree)
 
-<sub>COSMIC is a trademark of System76. Claude is a trademark of Anthropic. This
-project is not affiliated with or endorsed by either.</sub>
+<sub>COSMIC is a trademark of System76. Claude is a trademark of Anthropic.
+Antigravity is a trademark of Google. This project is not affiliated with or
+endorsed by any of them.</sub>

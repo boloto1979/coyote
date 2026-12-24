@@ -351,6 +351,11 @@ progress:indeterminate {
   cursor: pointer;
 }
 
+.options label[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 input[type="radio"] {
   accent-color: var(--switch);
 }

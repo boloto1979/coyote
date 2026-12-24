@@ -1,10 +1,10 @@
-use app_core::{Error, Settings};
+use app_core::{AssistantChoice, Error, Settings};
 use app_locale::Language;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::tray::TrayHandle;
-use crate::{AppReader, autostart, bus};
+use crate::{AppReader, assistant, autostart, bus};
 
 const CHANGED: &str = "preferences-changed";
 
@@ -14,6 +14,7 @@ pub struct Preferences {
     settings: Settings,
     autostart: bool,
     active_language: Language,
+    installed_assistants: Vec<AssistantChoice>,
 }
 
 pub fn current(app: &AppHandle) -> Result<Preferences, Error> {
@@ -22,6 +23,7 @@ pub fn current(app: &AppHandle) -> Result<Preferences, Error> {
         settings,
         autostart: autostart::is_enabled(),
         active_language: Language::resolve(settings.language),
+        installed_assistants: assistant::installed(),
     })
 }
 

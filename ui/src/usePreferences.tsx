@@ -26,7 +26,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => preferences && { preferences, text: textFor(preferences.active_language) },
+    () => preferences && { preferences, text: textFor(preferences.active_language, preferences.assistant) },
     [preferences],
   );
 

@@ -57,6 +57,31 @@ impl LanguageChoice {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum AssistantChoice {
+    #[default]
+    Claude,
+    Antigravity,
+}
+
+impl AssistantChoice {
+    pub const ALL: [Self; 2] = [Self::Claude, Self::Antigravity];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Antigravity => "antigravity",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|assistant| assistant.as_str() == value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum VoiceSpeed {
     Slow,
     #[default]
@@ -92,6 +117,7 @@ pub struct Settings {
     pub daily_limit: u8,
     pub translate_titles: bool,
     pub voice_speed: VoiceSpeed,
+    pub assistant: AssistantChoice,
 }
 
 impl Default for Settings {
@@ -105,6 +131,7 @@ impl Default for Settings {
             daily_limit: 20,
             translate_titles: false,
             voice_speed: VoiceSpeed::default(),
+            assistant: AssistantChoice::default(),
         }
     }
 }
@@ -120,4 +147,5 @@ pub struct SettingsPatch {
     pub daily_limit: Option<u8>,
     pub translate_titles: Option<bool>,
     pub voice_speed: Option<VoiceSpeed>,
+    pub assistant: Option<AssistantChoice>,
 }

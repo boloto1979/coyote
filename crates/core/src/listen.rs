@@ -86,29 +86,29 @@ pub trait Voice: Send + Sync {
     ) -> impl Future<Output = Result<Vec<u8>, ListenError>> + Send;
 }
 
-pub struct Storyteller<A, N, V> {
+pub struct Storyteller<A, V> {
     articles: A,
-    narrator: N,
     voice: V,
 }
 
-impl<A: ArticleSource, N: Narrator, V: Voice> Storyteller<A, N, V> {
-    pub fn new(articles: A, narrator: N, voice: V) -> Self {
-        Self {
-            articles,
-            narrator,
-            voice,
-        }
+impl<A: ArticleSource, V: Voice> Storyteller<A, V> {
+    pub fn new(articles: A, voice: V) -> Self {
+        Self { articles, voice }
     }
 
-    pub async fn script(&self, title: &str, link: &str) -> Result<String, ListenError> {
+    pub async fn script(
+        &self,
+        narrator: &impl Narrator,
+        title: &str,
+        link: &str,
+    ) -> Result<String, ListenError> {
         let mut text = self.articles.text(link).await?;
         if let Some((end, _)) = text.char_indices().nth(MAX_CHARACTERS) {
             text.truncate(end);
         }
         let parts = split(&format!("{title}\n\n{text}"));
         let scripts: Vec<String> = stream::iter(parts)
-            .map(|part| async move { self.narrator.script(&part).await })
+            .map(|part| async move { narrator.script(&part).await })
             .buffered(PARTS_AT_ONCE)
             .try_collect()
             .await?;

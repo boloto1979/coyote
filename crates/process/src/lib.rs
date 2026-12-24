@@ -23,9 +23,19 @@ pub async fn run(
     input: &str,
     timeout: Duration,
 ) -> Result<Output, ProcessError> {
+    run_in(&std::env::temp_dir(), program, arguments, input, timeout).await
+}
+
+pub async fn run_in(
+    directory: &Path,
+    program: &Path,
+    arguments: &[&str],
+    input: &str,
+    timeout: Duration,
+) -> Result<Output, ProcessError> {
     let mut child = Command::new(program)
         .args(arguments)
-        .current_dir(std::env::temp_dir())
+        .current_dir(directory)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

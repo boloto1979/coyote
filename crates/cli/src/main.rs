@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use app_core::{ArticleState, CheckOutcome, Reader, Storyteller, product};
 use app_feeds::{Limits, WebArticles, WebFeeds};
-use app_narrator::Claude;
+use app_narrator::{Assistant, Locations};
 use app_store::SqliteStore;
 use app_voice::PiperVoice;
 use chrono::Local;
@@ -81,19 +81,26 @@ async fn main() -> Result<()> {
         }
         Command::Dismiss { article } => reader.mark(article, ArticleState::Dismissed)?,
         Command::Listen { article, output } => {
-            let voice_dir = dirs::data_dir()
+            let directory = dirs::data_dir()
                 .context("pasta de dados não encontrada")?
-                .join(product::SLUG)
-                .join("voice");
+                .join(product::SLUG);
+            let home = dirs::home_dir().context("pasta pessoal não encontrada")?;
+            let locations = Locations {
+                programs: Vec::new(),
+                workspace: directory.join("assistant"),
+                antigravity_data: home.join(".gemini/antigravity-cli"),
+            };
+            let settings = reader.settings()?;
+            let assistant = Assistant::installed(settings.assistant, &locations);
             let storyteller = Storyteller::new(
                 WebArticles::new(Limits::default())?,
-                Claude::installed(Vec::new()),
-                PiperVoice::new(voice_dir),
+                PiperVoice::new(directory.join("voice")),
             );
             let article = reader.article(article)?;
-            let script = storyteller.script(&article.title, &article.link).await?;
-            let speed = reader.settings()?.voice_speed;
-            let audio = storyteller.speak(&script, speed).await?;
+            let script = storyteller
+                .script(&assistant, &article.title, &article.link)
+                .await?;
+            let audio = storyteller.speak(&script, settings.voice_speed).await?;
             std::fs::write(output, audio)?;
         }
     }

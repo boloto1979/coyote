@@ -25,8 +25,8 @@ impl Voice for Echo {
 
 #[tokio::test]
 async fn long_text_is_cut_on_character_boundary() {
-    let teller = Storyteller::new(Page(Ok("é".repeat(50_000))), Echo, Echo);
-    let script = teller.script("t", "l").await.unwrap();
+    let teller = Storyteller::new(Page(Ok("é".repeat(50_000))), Echo);
+    let script = teller.script(&Echo, "t", "l").await.unwrap();
     assert_eq!(script.matches('é').count(), 40_000);
 }
 
@@ -43,16 +43,19 @@ fn only_problems_of_the_page_itself_are_lasting() {
 
 #[tokio::test]
 async fn blocked_page_stops_before_the_narrator() {
-    let teller = Storyteller::new(Page(Err(ListenError::Blocked)), Echo, Echo);
-    assert_eq!(teller.script("t", "l").await, Err(ListenError::Blocked));
+    let teller = Storyteller::new(Page(Err(ListenError::Blocked)), Echo);
+    assert_eq!(
+        teller.script(&Echo, "t", "l").await,
+        Err(ListenError::Blocked)
+    );
 }
 
 #[tokio::test]
 async fn long_article_is_read_whole_and_in_order() {
     let paragraphs = (0..200).map(|index| format!("Paragraph {index}. {}", "word ".repeat(20)));
     let text = paragraphs.collect::<Vec<_>>().join("\n");
-    let teller = Storyteller::new(Page(Ok(text.clone())), Echo, Echo);
-    let script = teller.script("Title", "l").await.unwrap();
+    let teller = Storyteller::new(Page(Ok(text.clone())), Echo);
+    let script = teller.script(&Echo, "Title", "l").await.unwrap();
     assert!(script.matches('<').count() > 1);
     let spoken = script.replace(['<', '>'], "");
     assert!(

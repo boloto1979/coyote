@@ -1,3 +1,4 @@
+import { ASSISTANTS, type Assistant } from "./assistants";
 import english from "../../locales/en.json";
 import portuguese from "../../locales/pt-BR.json";
 
@@ -18,8 +19,9 @@ export interface Text {
   date: (value: string | null) => string;
 }
 
-export function textFor(language: Language): Text {
+export function textFor(language: Language, assistant: Assistant): Text {
   const texts = TEXTS[language];
+  const { name, command } = ASSISTANTS[assistant];
 
   const t: Text["t"] = (key, values = {}) =>
     texts[key].replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
@@ -31,7 +33,11 @@ export function textFor(language: Language): Text {
     error: (error) => {
       const [code, status] = String(error).split(":");
       const key = `error.${code}`;
-      return t(key in texts ? (key as TextKey) : "error.unknown", { status: status ?? "" });
+      return t(key in texts ? (key as TextKey) : "error.unknown", {
+        status: status ?? "",
+        name,
+        command,
+      });
     },
     date: (value) => {
       if (!value) return t("news.no_date");

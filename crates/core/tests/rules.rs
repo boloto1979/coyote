@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use app_core::{
-    ArticleState, CheckOutcome, EditionDay, Error, FeedEntry, FeedError, FeedSource, FetchedFeed,
-    LanguageChoice, ListenError, NewSite, Reader, RefreshReport, Schedule, Settings, SettingsPatch,
-    Theme, Translator, VoiceSpeed,
+    ArticleState, AssistantChoice, CheckOutcome, EditionDay, Error, FeedEntry, FeedError,
+    FeedSource, FetchedFeed, LanguageChoice, ListenError, NewSite, Reader, RefreshReport, Schedule,
+    Settings, SettingsPatch, Theme, Translator, VoiceSpeed,
 };
 use app_store::SqliteStore;
 use chrono::{DateTime, FixedOffset, TimeDelta};
@@ -427,12 +427,17 @@ fn settings_survive_reopening() {
         .update_settings(&SettingsPatch {
             notification: Some(false),
             voice_speed: Some(VoiceSpeed::Fast),
+            assistant: Some(AssistantChoice::Antigravity),
             ..Default::default()
         })
         .unwrap();
     let reopened = Reader::new(&feeds, SqliteStore::open(&path).unwrap());
     assert!(!reopened.settings().unwrap().notification);
     assert_eq!(reopened.settings().unwrap().voice_speed, VoiceSpeed::Fast);
+    assert_eq!(
+        reopened.settings().unwrap().assistant,
+        AssistantChoice::Antigravity
+    );
     std::fs::remove_file(path).unwrap();
 }
 

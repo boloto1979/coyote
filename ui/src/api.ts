@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Assistant } from "./assistants";
 import type { Language } from "./text";
 
 export interface Article {
@@ -58,11 +59,13 @@ export interface Settings {
   daily_limit: number;
   translate_titles: boolean;
   voice_speed: VoiceSpeed;
+  assistant: Assistant;
 }
 
 export interface Preferences extends Settings {
   autostart: boolean;
   active_language: Language;
+  installed_assistants: Assistant[];
 }
 
 export const api = {

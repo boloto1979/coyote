@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, subscribe, type LanguageChoice, type Settings, type Theme, type VoiceSpeed } from "./api";
+import { ASSISTANT_CHOICES, ASSISTANTS } from "./assistants";
 import { IconButton } from "./IconButton";
 import { ChoiceRow, Group, LinkRow, SliderRow, SwitchRow } from "./SettingsRows";
 import { useLive } from "./useLive";
 import { usePreferences, useText } from "./usePreferences";
 
-const AI_NAME = "Claude";
 const DAILY_LIMITS = [10, 20, 30];
 const THEMES: Theme[] = ["system", "light", "dark"];
 const VOICE_SPEEDS: VoiceSpeed[] = ["slow", "normal", "fast", "faster"];
@@ -49,6 +49,16 @@ export function SettingsView({ onBack, onSites }: Props) {
     { value: "en", label: LANGUAGE_NAMES.en },
   ];
 
+  const assistants = ASSISTANT_CHOICES.map((value) => {
+    const { name } = ASSISTANTS[value];
+    const installed = preferences.installed_assistants.includes(value);
+    return {
+      value,
+      label: installed ? name : t("settings.ai.missing", { name }),
+      disabled: !installed,
+    };
+  });
+
   return (
     <>
       <header>
@@ -78,7 +88,7 @@ export function SettingsView({ onBack, onSites }: Props) {
           />
           <SwitchRow
             label={t("settings.translate")}
-            detail={t("settings.uses_ai", { name: AI_NAME })}
+            detail={t("settings.uses_ai", { name: ASSISTANTS[preferences.assistant].name })}
             checked={preferences.translate_titles}
             onChange={(translate_titles) => update({ translate_titles })}
           />
@@ -112,7 +122,12 @@ export function SettingsView({ onBack, onSites }: Props) {
             }))}
             onChange={(voice_speed) => update({ voice_speed })}
           />
-          <LinkRow disabled label={t("settings.ai")} value={AI_NAME} />
+          <ChoiceRow
+            label={t("settings.ai")}
+            value={preferences.assistant}
+            options={assistants}
+            onChange={(assistant) => update({ assistant })}
+          />
         </Group>
         <Group title={t("settings.group.general")}>
           <ChoiceRow

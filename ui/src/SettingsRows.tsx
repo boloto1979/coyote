@@ -57,7 +57,7 @@ export function SwitchRow({ label, detail, checked, disabled, onChange }: Switch
 interface ChoiceRowProps<T extends string> {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; disabled?: boolean }[];
   disabled?: boolean;
   onChange?: (value: T) => void;
 }
@@ -87,11 +87,12 @@ export function ChoiceRow<T extends string>(props: ChoiceRowProps<T>) {
       {open && (
         <div id={id} className="options" role="radiogroup" aria-label={label}>
           {options.map((option) => (
-            <label key={option.value}>
+            <label key={option.value} aria-disabled={option.disabled}>
               <input
                 type="radio"
                 name={id}
                 checked={option.value === value}
+                disabled={option.disabled}
                 onChange={() => onChange?.(option.value)}
               />
               {option.label}

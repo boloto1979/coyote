@@ -31,7 +31,6 @@ use crate::assets::Assets;
 use crate::dismissal::LastDismissed;
 use crate::listening::Listening;
 use crate::recordings::Recordings;
-use crate::translation::Translation;
 use crate::window::Dismissal;
 
 pub type AppReader = Reader<WebFeeds, SqliteStore>;
@@ -99,7 +98,6 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let language = Language::resolve(reader.settings()?.language);
     app.manage(reader);
     app.manage(Listening::new(Recordings::new(data_dir.join("audio")))?);
-    app.manage(Translation::default());
     app.manage(LastDismissed::default());
 
     app.manage(Dismissal::default());

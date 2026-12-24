@@ -182,7 +182,7 @@ pub async fn update_settings(
 ) -> CommandResult<()> {
     reader.update_settings(&patch).map_err(code)?;
     preferences::changed(&app).await.map_err(code)?;
-    if patch.translate_titles.is_some() || patch.language.is_some() {
+    if patch.translate_titles.is_some() || patch.language.is_some() || patch.assistant.is_some() {
         translation::start(&app);
     }
     Ok(())

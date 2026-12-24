@@ -4,10 +4,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use app_core::{
-    Article, ArticleState, Error, FeedError, Journal, ListenError, Place, Storyteller, product,
+    Article, ArticleState, AssistantChoice, Error, FeedError, Journal, ListenError, Place,
+    Storyteller, product,
 };
 use app_feeds::{Limits, WebArticles};
-use app_narrator::Claude;
 use app_voice::PiperVoice;
 use serde::Serialize;
 use tauri::async_runtime::JoinHandle;
@@ -136,7 +136,7 @@ impl Session {
 }
 
 pub struct Listening {
-    storyteller: Storyteller<WebArticles, Claude, PiperVoice>,
+    storyteller: Storyteller<WebArticles, PiperVoice>,
     recordings: Recordings,
     preparation: tokio::sync::Mutex<()>,
     session: Mutex<Session>,
@@ -148,7 +148,6 @@ impl Listening {
         Ok(Self {
             storyteller: Storyteller::new(
                 WebArticles::new(Limits::default())?,
-                assistant::installed(),
                 PiperVoice::new(voice_dir()),
             ),
             recordings,
@@ -336,11 +335,12 @@ impl Listening {
         let _turn = self.preparation.lock().await;
         let reader = app.state::<AppReader>();
         let article = reader.article(article_id)?;
-        let speed = reader.settings()?.voice_speed;
+        let settings = reader.settings()?;
+        let speed = settings.voice_speed;
         if let Some(audio) = self.recordings.audio(article.id, speed) {
             return Ok(audio);
         }
-        let script = self.script(&article).await?;
+        let script = self.script(&article, settings.assistant).await?;
         let audio = self.storyteller.speak(&script, speed).await?;
         if let Err(error) = self.recordings.save_audio(article.id, speed, &audio) {
             eprintln!("recording not saved: {error}");
@@ -348,13 +348,17 @@ impl Listening {
         Ok(audio)
     }
 
-    async fn script(&self, article: &Article) -> Result<String, ListenError> {
+    async fn script(
+        &self,
+        article: &Article,
+        choice: AssistantChoice,
+    ) -> Result<String, ListenError> {
         if let Some(script) = self.recordings.script(article.id) {
             return Ok(script);
         }
         let script = self
             .storyteller
-            .script(&article.title, &article.link)
+            .script(&assistant::chosen(choice), &article.title, &article.link)
             .await?;
         if let Err(error) = self.recordings.save_script(article.id, &script) {
             eprintln!("script not saved: {error}");
