@@ -108,6 +108,10 @@ impl<F: FeedSource, R: Repository> Reader<F, R> {
         found(self.repository.set_article_state(id, state)?)
     }
 
+    pub fn restore(&self, id: i64) -> Result<(), Error> {
+        found(self.repository.restore_dismissed(id)?)
+    }
+
     pub async fn refresh<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Result<RefreshReport, Error> {
         let _guard = self.publishing.lock().await;
         let day = EditionDay::of(now);

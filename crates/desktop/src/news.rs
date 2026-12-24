@@ -1,7 +1,10 @@
+use std::time::Instant;
+
 use app_core::{Error, RefreshReport};
 use chrono::Local;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::dismissal::LastDismissed;
 use crate::listening::Listening;
 use crate::tray::TrayHandle;
 use crate::{AppReader, bus, translation};
@@ -17,7 +20,9 @@ pub async fn refresh(app: &AppHandle) -> Result<RefreshReport, Error> {
 
 pub async fn changed(app: &AppHandle) -> Result<(), Error> {
     let articles = app.state::<AppReader>().unread()?;
-    app.state::<Listening>().follow_list(app, &articles);
+    let recoverable = app.state::<LastDismissed>().recoverable(Instant::now());
+    app.state::<Listening>()
+        .follow_list(app, &articles, recoverable);
     if let Some(tray) = app.try_state::<TrayHandle>() {
         tray.set_has_news(!articles.is_empty()).await;
     }

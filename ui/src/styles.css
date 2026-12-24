@@ -433,6 +433,21 @@ span.site-icon {
   text-align: left;
 }
 
+.undo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 14px 0;
+  padding: 6px 6px 6px 16px;
+  border-radius: 16px;
+  background: var(--field);
+}
+
+.undo > span {
+  flex: 1;
+}
+
 form {
   flex: none;
   margin-right: 11px;

@@ -123,6 +123,7 @@ of a site you like.
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move between stories |
 | <kbd>Enter</kbd> | Open in the browser |
 | <kbd>Delete</kbd> | Dismiss |
+| <kbd>Ctrl</kbd> + <kbd>Z</kbd> | Undo the last dismissal, for a few seconds |
 | <kbd>Ctrl</kbd> + <kbd>R</kbd> | Refresh |
 | <kbd>Esc</kbd> | Go back or close |
 
@@ -179,7 +180,7 @@ flowchart LR
 | `just check` | Formatting, Clippy and TypeScript |
 | `just test` | All tests |
 | `just cli list` | Runs the command line, here listing the stories |
-| `just install-local` | Installs into `~/.local` |
+| `just install-local` | Installs into `~/.local` and reopens Coyote in the background |
 | `just package` | Tests and builds the `.deb` and `.rpm` into `target/packages`, inside a disposable Docker container |
 | `just install-app` | Installs only the app, without the COSMIC applet |
 

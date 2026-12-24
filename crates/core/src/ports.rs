@@ -35,6 +35,7 @@ pub trait Repository: Send + Sync {
     fn unread(&self) -> Result<Vec<Article>, StoreError>;
     fn article(&self, id: i64) -> Result<Option<Article>, StoreError>;
     fn set_article_state(&self, id: i64, state: ArticleState) -> Result<bool, StoreError>;
+    fn restore_dismissed(&self, id: i64) -> Result<bool, StoreError>;
 
     fn untranslated(&self, language: &str) -> Result<Vec<(i64, String)>, StoreError>;
     fn translations(&self, language: &str) -> Result<HashMap<i64, String>, StoreError>;

@@ -226,6 +226,16 @@ impl Repository for SqliteStore {
             .map_err(failure)
     }
 
+    fn restore_dismissed(&self, id: i64) -> Result<bool, StoreError> {
+        self.connection()
+            .execute(
+                "UPDATE articles SET state = 'new' WHERE id = ?1 AND state = 'dismissed'",
+                [id],
+            )
+            .map(|count| count > 0)
+            .map_err(failure)
+    }
+
     fn untranslated(&self, language: &str) -> Result<Vec<(i64, String)>, StoreError> {
         let connection = self.connection();
         let mut statement = connection

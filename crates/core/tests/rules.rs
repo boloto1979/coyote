@@ -238,6 +238,25 @@ async fn dismissed_article_does_not_return() {
 }
 
 #[tokio::test]
+async fn dismissed_article_can_be_restored_to_its_place() {
+    let feeds = FakeFeeds::default();
+    feeds.set("a", [1, 2, 3]);
+    let reader = reader(&feeds);
+    reader.add_site("a", &at("2026-12-22T08:00")).await.unwrap();
+    let ids: Vec<_> = reader.unread().unwrap().iter().map(|a| a.id).collect();
+    reader.mark(ids[1], ArticleState::Dismissed).unwrap();
+    assert_eq!(titles(&reader), ["a 1", "a 3"]);
+
+    reader.restore(ids[1]).unwrap();
+    assert_eq!(titles(&reader), ["a 1", "a 2", "a 3"]);
+    assert!(matches!(reader.restore(ids[1]), Err(Error::NotFound)));
+
+    reader.mark(ids[0], ArticleState::Heard).unwrap();
+    assert!(matches!(reader.restore(ids[0]), Err(Error::NotFound)));
+    assert_eq!(titles(&reader), ["a 2", "a 3"]);
+}
+
+#[tokio::test]
 async fn notifies_once_per_day() {
     let feeds = FakeFeeds::default();
     feeds.set("a", [1]);

@@ -62,6 +62,7 @@ export interface Preferences extends Settings {
 export const api = {
   articles: () => invoke<Article[]>("articles"),
   dismiss: (id: number) => invoke<void>("dismiss", { id }),
+  restore: (id: number) => invoke<void>("restore", { id }),
   open: (id: number) => invoke<void>("open", { id }),
   refresh: () => invoke<void>("refresh"),
   sites: () => invoke<Site[]>("sites"),

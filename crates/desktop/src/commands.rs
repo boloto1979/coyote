@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use app_core::{ArticleState, CheckOutcome, Error, Headline, SettingsPatch, Site};
 use app_locale::Language;
 use chrono::Local;
@@ -6,6 +8,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::appearance::{self, Appearance};
 use crate::bookmark::Bookmark;
+use crate::dismissal::{LastDismissed, UNDO_WINDOW};
 use crate::listening::{Listening, Status};
 use crate::preferences::Preferences;
 use crate::{AppReader, autostart, news, preferences, sound, translation, window};
@@ -24,8 +27,33 @@ pub fn articles(reader: State<'_, AppReader>) -> CommandResult<Vec<Headline>> {
 }
 
 #[tauri::command]
-pub async fn dismiss(app: AppHandle, reader: State<'_, AppReader>, id: i64) -> CommandResult<()> {
+pub async fn dismiss(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    last_dismissed: State<'_, LastDismissed>,
+    id: i64,
+) -> CommandResult<()> {
     reader.mark(id, ArticleState::Dismissed).map_err(code)?;
+    last_dismissed.record(id, Instant::now());
+    news::changed(&app).await.map_err(code)?;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(UNDO_WINDOW).await;
+        if let Err(error) = news::changed(&app).await {
+            eprintln!("dismissed article not cleaned up: {error}");
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn restore(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    last_dismissed: State<'_, LastDismissed>,
+    id: i64,
+) -> CommandResult<()> {
+    reader.restore(id).map_err(code)?;
+    last_dismissed.forget();
     news::changed(&app).await.map_err(code)
 }
 

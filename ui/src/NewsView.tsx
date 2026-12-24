@@ -3,6 +3,7 @@ import { api } from "./api";
 import { ArticleCard } from "./ArticleCard";
 import { IconButton } from "./IconButton";
 import { useBookmarks } from "./useBookmarks";
+import { useDismissal } from "./useDismissal";
 import { useListening } from "./useListening";
 import { useLive } from "./useLive";
 import { useText } from "./usePreferences";
@@ -21,6 +22,7 @@ export function NewsView({ onSettings, onSites }: Props) {
   const sites = useLive(api.sites, report);
   const { listening, failure } = useListening();
   const bookmarks = useBookmarks(report);
+  const { dismiss, undo, canUndo } = useDismissal(report);
   const broken = sites?.filter((site) => site.last_error).length ?? 0;
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function NewsView({ onSettings, onSites }: Props) {
               bookmark={bookmarks.find((mark) => mark.article_id === article.id) ?? null}
               failureCode={failure?.article_id === article.id ? failure.code : null}
               onListen={(id, fromStart) => void api.listen(id, fromStart).catch(report)}
-              onDismiss={(id) => void api.dismiss(id).catch(report)}
+              onDismiss={dismiss}
               onOpen={(id) => void api.open(id).catch(report)}
             />
           ))}
@@ -91,6 +93,14 @@ export function NewsView({ onSettings, onSites }: Props) {
             </button>
           )}
         </section>
+      )}
+      {canUndo && (
+        <div className="undo" role="status">
+          <span>{t("news.dismissed")}</span>
+          <button type="button" className="primary" onClick={undo}>
+            {t("news.undo")}
+          </button>
+        </div>
       )}
     </>
   );

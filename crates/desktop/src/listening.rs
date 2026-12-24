@@ -153,14 +153,14 @@ impl Listening {
         self.stop_when(app, |_| true);
     }
 
-    pub fn follow_list(&self, app: &AppHandle, articles: &[Article]) {
+    pub fn follow_list(&self, app: &AppHandle, articles: &[Article], recoverable: Option<i64>) {
         self.stop_when(app, |status| {
             articles
                 .iter()
                 .all(|article| article.id != status.article_id)
         });
         let listed = articles.iter().map(|article| article.id);
-        if let Err(error) = self.recordings.keep_only(listed) {
+        if let Err(error) = self.recordings.keep_only(listed.chain(recoverable)) {
             eprintln!("old recordings not removed: {error}");
         }
     }

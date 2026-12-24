@@ -6,6 +6,7 @@ mod background;
 mod bookmark;
 mod bus;
 mod commands;
+mod dismissal;
 mod listening;
 mod news;
 mod notification;
@@ -26,6 +27,7 @@ use app_store::SqliteStore;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 use crate::assets::Assets;
+use crate::dismissal::LastDismissed;
 use crate::listening::Listening;
 use crate::recordings::Recordings;
 use crate::translation::Translation;
@@ -45,6 +47,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::articles,
             commands::dismiss,
+            commands::restore,
             commands::open,
             commands::refresh,
             commands::sites,
@@ -94,6 +97,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(reader);
     app.manage(Listening::new(Recordings::new(data_dir.join("audio")))?);
     app.manage(Translation::default());
+    app.manage(LastDismissed::default());
 
     app.manage(Dismissal::default());
     window::create(app)?;

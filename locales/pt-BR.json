@@ -10,6 +10,8 @@
   "news.broken_sites.one": "{count} site com problema",
   "news.broken_sites.other": "{count} sites com problema",
   "news.dismiss": "Passar",
+  "news.dismissed": "Saiu da lista",
+  "news.undo": "Desfazer",
   "news.listen": "Ouvir",
   "news.open": "Abrir",
   "news.no_date": "Sem data",
