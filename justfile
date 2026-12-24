@@ -55,6 +55,26 @@ install-app: ui
     install -Dm0644 data/app.service {{service-dst}}
     sed -i 's|^Exec=.*|Exec={{bin-dst}} --background|' {{service-dst}}
     -gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ReloadConfig
+    -just restart-app
+
+restart-app:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bus() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method "org.freedesktop.DBus.$1" "${@:2}"; }
+    running() { [[ $(bus NameHasOwner {{appid}}) == "(true,)" ]]; }
+    if running; then
+        gdbus call --session --dest {{appid}} --object-path /{{replace(appid, ".", "/")}} --method {{appid}}.Quit > /dev/null
+        for _ in {1..50}; do
+            running || break
+            sleep 0.1
+        done
+    fi
+    if running; then
+        echo "Coyote is still open: close it and open it again to use the new version." >&2
+        exit 1
+    fi
+    bus StartServiceByName {{appid}} 0 > /dev/null
+    echo "Coyote is running in the background."
 
 install-applet:
     cargo build --release -p app-applet
