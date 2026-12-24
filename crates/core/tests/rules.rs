@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use app_core::{
     ArticleState, CheckOutcome, EditionDay, Error, FeedEntry, FeedError, FeedSource, FetchedFeed,
     LanguageChoice, ListenError, NewSite, Reader, RefreshReport, Schedule, Settings, SettingsPatch,
-    Theme, Translator,
+    Theme, Translator, VoiceSpeed,
 };
 use app_store::SqliteStore;
 use chrono::{DateTime, FixedOffset, TimeDelta};
@@ -407,11 +407,13 @@ fn settings_survive_reopening() {
     Reader::new(&feeds, SqliteStore::open(&path).unwrap())
         .update_settings(&SettingsPatch {
             notification: Some(false),
+            voice_speed: Some(VoiceSpeed::Fast),
             ..Default::default()
         })
         .unwrap();
     let reopened = Reader::new(&feeds, SqliteStore::open(&path).unwrap());
     assert!(!reopened.settings().unwrap().notification);
+    assert_eq!(reopened.settings().unwrap().voice_speed, VoiceSpeed::Fast);
     std::fs::remove_file(path).unwrap();
 }
 

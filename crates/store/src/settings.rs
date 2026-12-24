@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use app_core::settings::{DAILY_LIMITS, MAX_VOLUME};
-use app_core::{LanguageChoice, Settings, SettingsPatch, Theme};
+use app_core::{LanguageChoice, Settings, SettingsPatch, Theme, VoiceSpeed};
 
 const THEME: &str = "theme";
 const LANGUAGE: &str = "language";
@@ -10,6 +10,7 @@ const SOUND: &str = "sound";
 const VOLUME: &str = "volume";
 const DAILY_LIMIT: &str = "daily_limit";
 const TRANSLATE_TITLES: &str = "translate_titles";
+const VOICE_SPEED: &str = "voice_speed";
 const ON: &str = "on";
 const OFF: &str = "off";
 
@@ -32,6 +33,9 @@ pub fn read(values: &HashMap<String, String>) -> Settings {
             .unwrap_or(defaults.daily_limit),
         translate_titles: value(TRANSLATE_TITLES)
             .map_or(defaults.translate_titles, |value| value == ON),
+        voice_speed: value(VOICE_SPEED)
+            .and_then(VoiceSpeed::parse)
+            .unwrap_or_default(),
     }
 }
 
@@ -56,6 +60,9 @@ pub fn changes(patch: &SettingsPatch) -> Vec<(&'static str, String)> {
         patch
             .translate_titles
             .map(|enabled| (TRANSLATE_TITLES, switch(enabled))),
+        patch
+            .voice_speed
+            .map(|speed| (VOICE_SPEED, speed.as_str().to_owned())),
     ]
     .into_iter()
     .flatten()

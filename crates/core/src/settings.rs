@@ -55,6 +55,33 @@ impl LanguageChoice {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VoiceSpeed {
+    Slow,
+    #[default]
+    Normal,
+    Fast,
+    Faster,
+}
+
+impl VoiceSpeed {
+    pub const ALL: [Self; 4] = [Self::Slow, Self::Normal, Self::Fast, Self::Faster];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Slow => "slow",
+            Self::Normal => "normal",
+            Self::Fast => "fast",
+            Self::Faster => "faster",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|speed| speed.as_str() == value)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Settings {
     pub theme: Theme,
@@ -64,6 +91,7 @@ pub struct Settings {
     pub volume: u8,
     pub daily_limit: u8,
     pub translate_titles: bool,
+    pub voice_speed: VoiceSpeed,
 }
 
 impl Default for Settings {
@@ -76,6 +104,7 @@ impl Default for Settings {
             volume: 60,
             daily_limit: 20,
             translate_titles: false,
+            voice_speed: VoiceSpeed::default(),
         }
     }
 }
@@ -90,4 +119,5 @@ pub struct SettingsPatch {
     pub volume: Option<u8>,
     pub daily_limit: Option<u8>,
     pub translate_titles: Option<bool>,
+    pub voice_speed: Option<VoiceSpeed>,
 }

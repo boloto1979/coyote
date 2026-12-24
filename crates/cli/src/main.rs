@@ -91,7 +91,9 @@ async fn main() -> Result<()> {
                 PiperVoice::new(voice_dir),
             );
             let article = reader.article(article)?;
-            let audio = storyteller.tell(&article.title, &article.link).await?;
+            let script = storyteller.script(&article.title, &article.link).await?;
+            let speed = reader.settings()?.voice_speed;
+            let audio = storyteller.speak(&script, speed).await?;
             std::fs::write(output, audio)?;
         }
     }

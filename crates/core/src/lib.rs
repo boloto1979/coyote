@@ -17,5 +17,5 @@ pub use model::{Article, ArticleState, FeedEntry, FetchedFeed, NewArticle, NewSi
 pub use ports::{FeedSource, Repository};
 pub use reader::{Reader, RefreshReport};
 pub use schedule::{CheckOutcome, Schedule};
-pub use settings::{LanguageChoice, Settings, SettingsPatch, Theme};
+pub use settings::{LanguageChoice, Settings, SettingsPatch, Theme, VoiceSpeed};
 pub use translate::{Headline, Translator};

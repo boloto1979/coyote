@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, subscribe, type LanguageChoice, type Settings, type Theme } from "./api";
+import { api, subscribe, type LanguageChoice, type Settings, type Theme, type VoiceSpeed } from "./api";
 import { IconButton } from "./IconButton";
 import { ChoiceRow, Group, LinkRow, SliderRow, SwitchRow } from "./SettingsRows";
 import { useLive } from "./useLive";
@@ -8,6 +8,7 @@ import { usePreferences, useText } from "./usePreferences";
 const AI_NAME = "Claude";
 const DAILY_LIMITS = [10, 20, 30];
 const THEMES: Theme[] = ["system", "light", "dark"];
+const VOICE_SPEEDS: VoiceSpeed[] = ["slow", "normal", "fast", "faster"];
 const LANGUAGE_NAMES = { "pt-BR": "Português (Brasil)", en: "English" };
 
 interface Props {
@@ -103,10 +104,13 @@ export function SettingsView({ onBack, onSites }: Props) {
         </Group>
         <Group title={t("settings.group.listening")}>
           <ChoiceRow
-            disabled
             label={t("settings.voice_speed")}
-            value="normal"
-            options={[{ value: "normal", label: t("settings.voice_speed.normal") }]}
+            value={preferences.voice_speed}
+            options={VOICE_SPEEDS.map((value) => ({
+              value,
+              label: t(`settings.voice_speed.${value}`),
+            }))}
+            onChange={(voice_speed) => update({ voice_speed })}
           />
           <LinkRow disabled label={t("settings.ai")} value={AI_NAME} />
         </Group>

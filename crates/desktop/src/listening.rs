@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use app_core::{Article, ArticleState, FeedError, ListenError, Storyteller, product};
+use app_core::{Article, ArticleState, FeedError, ListenError, Storyteller, VoiceSpeed, product};
 use app_feeds::{Limits, WebArticles};
 use app_narrator::Claude;
 use app_voice::PiperVoice;
@@ -97,7 +97,7 @@ impl Listening {
             .is_some_and(|status| status.article_id == article_id)
     }
 
-    pub fn start(&self, app: &AppHandle, article: Article) {
+    pub fn start(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
         let mut session = self.session();
         session.end();
         session.status = Some(Status {
@@ -111,6 +111,7 @@ impl Listening {
             app.clone(),
             session.id,
             article,
+            speed,
         )));
     }
 
@@ -144,15 +145,34 @@ impl Listening {
         }
     }
 
-    async fn recording(&self, article: &Article) -> Result<Vec<u8>, ListenError> {
-        if let Some(audio) = self.recordings.find(article.id) {
+    async fn recording(
+        &self,
+        article: &Article,
+        speed: VoiceSpeed,
+    ) -> Result<Vec<u8>, ListenError> {
+        if let Some(audio) = self.recordings.audio(article.id, speed) {
             return Ok(audio);
         }
-        let audio = self.storyteller.tell(&article.title, &article.link).await?;
-        if let Err(error) = self.recordings.save(article.id, &audio) {
+        let script = self.script(article).await?;
+        let audio = self.storyteller.speak(&script, speed).await?;
+        if let Err(error) = self.recordings.save_audio(article.id, speed, &audio) {
             eprintln!("recording not saved: {error}");
         }
         Ok(audio)
+    }
+
+    async fn script(&self, article: &Article) -> Result<String, ListenError> {
+        if let Some(script) = self.recordings.script(article.id) {
+            return Ok(script);
+        }
+        let script = self
+            .storyteller
+            .script(&article.title, &article.link)
+            .await?;
+        if let Err(error) = self.recordings.save_script(article.id, &script) {
+            eprintln!("script not saved: {error}");
+        }
+        Ok(script)
     }
 
     fn announce(&self, app: &AppHandle, session: &Session) {
@@ -206,9 +226,9 @@ impl Listening {
     }
 }
 
-async fn prepare(app: AppHandle, id: u64, article: Article) {
+async fn prepare(app: AppHandle, id: u64, article: Article, speed: VoiceSpeed) {
     let listening = app.state::<Listening>();
-    match listening.recording(&article).await {
+    match listening.recording(&article, speed).await {
         Ok(audio) => {
             if let Some(controls) = listening.attach(id) {
                 let app = app.clone();

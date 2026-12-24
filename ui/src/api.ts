@@ -34,6 +34,7 @@ export interface ListeningFailure {
 }
 
 export type Theme = "system" | "light" | "dark";
+export type VoiceSpeed = "slow" | "normal" | "fast" | "faster";
 export type LanguageChoice = "system" | Language;
 
 export interface Settings {
@@ -44,6 +45,7 @@ export interface Settings {
   volume: number;
   daily_limit: number;
   translate_titles: boolean;
+  voice_speed: VoiceSpeed;
 }
 
 export interface Preferences extends Settings {

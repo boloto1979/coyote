@@ -4,6 +4,7 @@ use futures::{StreamExt, TryStreamExt, stream};
 use thiserror::Error;
 
 use crate::error::FeedError;
+use crate::settings::VoiceSpeed;
 
 const MAX_CHARACTERS: usize = 40_000;
 const PART_BYTES: usize = 4_000;
@@ -59,7 +60,11 @@ pub trait Narrator: Send + Sync {
 }
 
 pub trait Voice: Send + Sync {
-    fn speak(&self, script: &str) -> impl Future<Output = Result<Vec<u8>, ListenError>> + Send;
+    fn speak(
+        &self,
+        script: &str,
+        speed: VoiceSpeed,
+    ) -> impl Future<Output = Result<Vec<u8>, ListenError>> + Send;
 }
 
 pub struct Storyteller<A, N, V> {
@@ -77,7 +82,7 @@ impl<A: ArticleSource, N: Narrator, V: Voice> Storyteller<A, N, V> {
         }
     }
 
-    pub async fn tell(&self, title: &str, link: &str) -> Result<Vec<u8>, ListenError> {
+    pub async fn script(&self, title: &str, link: &str) -> Result<String, ListenError> {
         let mut text = self.articles.text(link).await?;
         if let Some((end, _)) = text.char_indices().nth(MAX_CHARACTERS) {
             text.truncate(end);
@@ -88,7 +93,11 @@ impl<A: ArticleSource, N: Narrator, V: Voice> Storyteller<A, N, V> {
             .buffered(PARTS_AT_ONCE)
             .try_collect()
             .await?;
-        self.voice.speak(&scripts.join("\n\n")).await
+        Ok(scripts.join("\n\n"))
+    }
+
+    pub async fn speak(&self, script: &str, speed: VoiceSpeed) -> Result<Vec<u8>, ListenError> {
+        self.voice.speak(script, speed).await
     }
 }
 

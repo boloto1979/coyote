@@ -102,7 +102,9 @@ pub fn listen(
     listening: State<'_, Listening>,
     id: i64,
 ) -> CommandResult<()> {
-    listening.start(&app, reader.article(id).map_err(code)?);
+    let article = reader.article(id).map_err(code)?;
+    let speed = reader.settings().map_err(code)?.voice_speed;
+    listening.start(&app, article, speed);
     Ok(())
 }
 

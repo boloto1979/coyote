@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use app_core::{ArticleSource, ListenError, Narrator, Storyteller, Voice};
+use app_core::{ArticleSource, ListenError, Narrator, Storyteller, Voice, VoiceSpeed};
 
 struct Page(Result<String, ListenError>);
 struct Echo;
@@ -18,7 +18,7 @@ impl Narrator for Echo {
 }
 
 impl Voice for Echo {
-    async fn speak(&self, script: &str) -> Result<Vec<u8>, ListenError> {
+    async fn speak(&self, script: &str, _: VoiceSpeed) -> Result<Vec<u8>, ListenError> {
         Ok(script.as_bytes().to_vec())
     }
 }
@@ -26,14 +26,14 @@ impl Voice for Echo {
 #[tokio::test]
 async fn long_text_is_cut_on_character_boundary() {
     let teller = Storyteller::new(Page(Ok("é".repeat(50_000))), Echo, Echo);
-    let audio = String::from_utf8(teller.tell("t", "l").await.unwrap()).unwrap();
-    assert_eq!(audio.matches('é').count(), 40_000);
+    let script = teller.script("t", "l").await.unwrap();
+    assert_eq!(script.matches('é').count(), 40_000);
 }
 
 #[tokio::test]
 async fn blocked_page_stops_before_the_narrator() {
     let teller = Storyteller::new(Page(Err(ListenError::Blocked)), Echo, Echo);
-    assert_eq!(teller.tell("t", "l").await, Err(ListenError::Blocked));
+    assert_eq!(teller.script("t", "l").await, Err(ListenError::Blocked));
 }
 
 #[tokio::test]
@@ -41,9 +41,9 @@ async fn long_article_is_read_whole_and_in_order() {
     let paragraphs = (0..200).map(|index| format!("Paragraph {index}. {}", "word ".repeat(20)));
     let text = paragraphs.collect::<Vec<_>>().join("\n");
     let teller = Storyteller::new(Page(Ok(text.clone())), Echo, Echo);
-    let audio = String::from_utf8(teller.tell("Title", "l").await.unwrap()).unwrap();
-    assert!(audio.matches('<').count() > 1);
-    let spoken = audio.replace(['<', '>'], "");
+    let script = teller.script("Title", "l").await.unwrap();
+    assert!(script.matches('<').count() > 1);
+    let spoken = script.replace(['<', '>'], "");
     assert!(
         spoken
             .split_whitespace()
