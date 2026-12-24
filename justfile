@@ -37,19 +37,30 @@ service-dst := prefix / "share/dbus-1/services" / appid + ".service"
 autostart-dst := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "autostart" / appid + ".desktop"
 icon-dst := prefix / "share/icons/hicolor/scalable/apps" / appid + ".svg"
 
-install-local: ui
+install-local: install-app
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v cosmic-panel > /dev/null; then
+        just install-applet
+    else
+        echo "COSMIC panel not found: skipping the applet. Coyote will use the system tray."
+    fi
+
+install-app: ui
     cargo build --release -p app-desktop
-    cargo build --release -p app-applet
     install -Dm0755 target/release/app-desktop {{bin-dst}}
     install -Dm0644 assets/images/coyote-icone.svg {{icon-dst}}
     install -Dm0644 data/app.desktop {{desktop-dst}}
     sed -i 's|^Exec=.*|Exec={{bin-dst}}|' {{desktop-dst}}
-    install -Dm0755 target/release/app-applet {{applet-dst}}
-    install -Dm0644 data/applet.desktop {{applet-desktop-dst}}
-    sed -i 's|^Exec=.*|Exec={{applet-dst}}|' {{applet-desktop-dst}}
     install -Dm0644 data/app.service {{service-dst}}
     sed -i 's|^Exec=.*|Exec={{bin-dst}} --background|' {{service-dst}}
     -gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.ReloadConfig
+
+install-applet:
+    cargo build --release -p app-applet
+    install -Dm0755 target/release/app-applet {{applet-dst}}
+    install -Dm0644 data/applet.desktop {{applet-desktop-dst}}
+    sed -i 's|^Exec=.*|Exec={{applet-dst}}|' {{applet-desktop-dst}}
 
 uninstall-local:
     rm -f {{bin-dst}} {{desktop-dst}} {{icon-dst}} {{applet-dst}} {{applet-desktop-dst}} {{service-dst}} {{autostart-dst}}

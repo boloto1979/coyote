@@ -36,32 +36,54 @@ no infinite scroll.
 - 🌅 **One edition a day.** The day starts at 5 a.m., with a single notification and at most 10, 20 or 30 stories, shared fairly between your sites.
 - 🎧 **Listen to the whole article.** Coyote translates it to Brazilian Portuguese and reads all of it, without summarizing. The voice runs on your computer, at the speed you choose. Stop halfway and pick up where you left off.
 - 🌍 **Translated headlines.** Optional, and the original title is one hover away.
-- 🐺 **Lives in the panel.** A native COSMIC applet: click to open, click outside to close. The icon changes when there is news, and small bars move while an article is being read.
+- 🐺 **Lives in the panel.** A native applet on COSMIC and a tray icon elsewhere: click to open, click outside to close. The icon changes when there is news, and on COSMIC small bars move while an article is being read.
 - 📡 **RSS and Atom.** Paste a site's address and Coyote looks for the feed.
 - 🎨 **Light and dark.** Follows the system, or your choice.
 - 💬 **English and Brazilian Portuguese.** Detected from the system.
 
 ## Install
 
-> [!NOTE]
-> Coyote is built and tested on Pop!_OS 24.04 with COSMIC. There are no
-> packages yet, so it is installed from source.
+There are no packages yet, so Coyote is installed from source. It runs on
+recent distributions, such as Pop!_OS 24.04, Fedora, Arch, openSUSE Tumbleweed
+and Debian 13.
 
-You need [Rust](https://rustup.rs) 1.90+, [Node.js](https://nodejs.org) 22.12+ and
-[just](https://github.com/casey/just).
+| Desktop | Window | Opens from |
+|---|---|---|
+| COSMIC | Next to the panel | Panel applet |
+| KDE Plasma, Sway, Hyprland | In the top right corner | System tray |
+| GNOME | Regular window | App menu, or the tray with the [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/) extension |
+
+> [!NOTE]
+> Coyote is used daily on Pop!_OS 24.04 with COSMIC. The other distributions, and
+> Sway, were only tested to open the window. KDE Plasma, Hyprland and GNOME should
+> work but have not been tested yet, so reports are welcome.
+
+You need [Rust](https://rustup.rs) 1.90+, [Node.js](https://nodejs.org) 20.19+ or
+22.12+, [just](https://github.com/casey/just) and these packages:
 
 ```sh
-sudo apt install just pkg-config libwebkit2gtk-4.1-dev libgtk-layer-shell-dev \
-  librsvg2-dev libasound2-dev libxkbcommon-dev libwayland-dev
+# Pop!_OS / Ubuntu / Debian
+sudo apt install build-essential just pkg-config libwebkit2gtk-4.1-dev \
+  libgtk-layer-shell-dev librsvg2-dev libasound2-dev libxkbcommon-dev libwayland-dev
+# Fedora
+sudo dnf install just gcc gcc-c++ pkgconf-pkg-config webkit2gtk4.1-devel \
+  gtk-layer-shell-devel librsvg2-devel alsa-lib-devel libxkbcommon-devel wayland-devel
+# Arch
+sudo pacman -S --needed base-devel just webkit2gtk-4.1 gtk-layer-shell librsvg alsa-lib
+# openSUSE Tumbleweed
+sudo zypper install just gcc gcc-c++ 'pkgconfig(webkit2gtk-4.1)' \
+  'pkgconfig(gtk-layer-shell-0)' 'pkgconfig(librsvg-2.0)' 'pkgconfig(alsa)'
+```
 
+```sh
 git clone https://github.com/boloto1979/coyote.git
 cd coyote
 just install-local
 ```
 
-Then add it to the panel: close the **Settings** window if it is open, open it
-again, go to **Desktop → Panel → Applets**, choose **Add applet** and pick
-**Coyote**.
+On COSMIC, this also installs the panel applet. To add it, close the **Settings**
+window if it is open, open it again, go to **Desktop → Panel → Applets**, choose
+**Add applet** and pick **Coyote**.
 
 To get the morning notification without opening the app first, turn on **Start
 with the computer** in Coyote's settings.
@@ -158,6 +180,7 @@ flowchart LR
 | `just test` | All tests |
 | `just cli list` | Runs the command line, here listing the stories |
 | `just install-local` | Installs into `~/.local` |
+| `just install-app` | Installs only the app, without the COSMIC applet |
 
 `just run` and `just cli` use your real data. Set `APP_DATA_DIR` for the app, or
 pass `--data-dir` to the command line, to work somewhere else.
@@ -166,6 +189,11 @@ pass `--data-dir` to the command line, to work somewhere else.
 `crates/locale`, `LanguageChoice` in `crates/core`, and `text.ts` and
 `SettingsView.tsx` in `ui/src`. A test compares the texts of the existing
 languages, so extend it to cover yours.
+
+## License
+
+[GPL-3.0-only](LICENSE). The bundled Figtree font is under the
+[SIL Open Font License](assets/fontes/OFL.txt).
 
 ## Credits
 
