@@ -39,6 +39,7 @@ cd /tmp/coyote
 (cd ui && npm ci --no-fund --no-audit && npm run build)
 cargo build --release --locked -p app-desktop
 cargo build --release --locked -p app-applet
+cargo test --release --locked --workspace
 strip target/release/app-desktop target/release/app-applet
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

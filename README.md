@@ -180,11 +180,15 @@ flowchart LR
 | `just test` | All tests |
 | `just cli list` | Runs the command line, here listing the stories |
 | `just install-local` | Installs into `~/.local` |
-| `just package` | Builds the `.deb` and `.rpm` into `target/packages`, inside a disposable Docker container |
+| `just package` | Tests and builds the `.deb` and `.rpm` into `target/packages`, inside a disposable Docker container |
 | `just install-app` | Installs only the app, without the COSMIC applet |
 
 `just run` and `just cli` use your real data. Set `APP_DATA_DIR` for the app, or
 pass `--data-dir` to the command line, to work somewhere else.
+
+**Releasing:** set the new `version` in `Cargo.toml`, run `just check` to update
+`Cargo.lock`, commit both, then push a tag with the same number, such as `v0.1.0`. GitHub runs the tests, builds the packages and
+creates a draft release, which stays private until you publish it.
 
 **Adding a language:** create a file in `locales/`, then add it to `Language` in
 `crates/locale`, `LanguageChoice` in `crates/core`, and `text.ts` and
