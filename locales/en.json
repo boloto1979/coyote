@@ -18,6 +18,7 @@
   "listening.progress_label": "Audio progress",
   "listening.pause": "Pause",
   "listening.resume": "Resume",
+  "listening.restart": "Listen from the start",
   "listening.stop": "Stop",
   "listening.cancel": "Cancel",
   "settings.title": "Settings",

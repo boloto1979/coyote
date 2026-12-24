@@ -11,12 +11,15 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 
+use crate::bookmark::Bookmark;
 use crate::playback::{self, Control, Ending, Progress};
 use crate::recordings::Recordings;
 use crate::{AppReader, assistant, news};
 
 const CHANGED: &str = "listening-changed";
 const FAILED: &str = "listening-failed";
+const BOOKMARKS_CHANGED: &str = "bookmarks-changed";
+const BOOKMARK_INTERVAL: f64 = 5.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,6 +37,12 @@ pub struct Status {
     duration: f64,
 }
 
+impl Status {
+    fn bookmark(&self) -> Option<Bookmark> {
+        Bookmark::new(self.article_id, self.position, self.duration)
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct Failure {
     article_id: i64,
@@ -46,12 +55,14 @@ struct Session {
     status: Option<Status>,
     task: Option<JoinHandle<()>>,
     controls: Option<Sender<Control>>,
+    bookmarked: f64,
 }
 
 impl Session {
     fn end(&mut self) {
         self.id += 1;
         self.status = None;
+        self.bookmarked = 0.0;
         if let Some(task) = self.task.take() {
             task.abort();
         }
@@ -90,14 +101,31 @@ impl Listening {
         self.speaking.subscribe()
     }
 
-    pub fn is_about(&self, article_id: i64) -> bool {
-        self.session()
+    pub fn is_in_progress(&self, article_id: i64) -> bool {
+        let current = self
+            .session()
             .status
             .as_ref()
-            .is_some_and(|status| status.article_id == article_id)
+            .map(|status| status.article_id);
+        current == Some(article_id) || self.recordings.bookmark(article_id).is_some()
+    }
+
+    pub fn bookmarks(&self) -> Vec<Bookmark> {
+        self.recordings.bookmarks()
     }
 
     pub fn start(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
+        self.stop(app);
+        self.begin(app, article, speed);
+    }
+
+    pub fn restart(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
+        self.stop(app);
+        self.forget(app, article.id);
+        self.begin(app, article, speed);
+    }
+
+    fn begin(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
         let mut session = self.session();
         session.end();
         session.status = Some(Status {
@@ -126,23 +154,44 @@ impl Listening {
     }
 
     pub fn follow_list(&self, app: &AppHandle, articles: &[Article]) {
-        let listed = articles.iter().map(|article| article.id);
-        if let Err(error) = self.recordings.keep_only(listed) {
-            eprintln!("old recordings not removed: {error}");
-        }
         self.stop_when(app, |status| {
             articles
                 .iter()
                 .all(|article| article.id != status.article_id)
         });
+        let listed = articles.iter().map(|article| article.id);
+        if let Err(error) = self.recordings.keep_only(listed) {
+            eprintln!("old recordings not removed: {error}");
+        }
     }
 
     fn stop_when(&self, app: &AppHandle, condition: impl FnOnce(&Status) -> bool) {
         let mut session = self.session();
         if session.status.as_ref().is_some_and(condition) {
+            self.remember(&mut session);
             session.end();
+            emit(app, BOOKMARKS_CHANGED, &self.bookmarks());
             self.announce(app, &session);
         }
+    }
+
+    fn remember(&self, session: &mut Session) {
+        let Some(status) = &session.status else {
+            return;
+        };
+        session.bookmarked = status.position;
+        if let Some(bookmark) = status.bookmark()
+            && let Err(error) = self.recordings.save_bookmark(&bookmark)
+        {
+            eprintln!("position not saved: {error}");
+        }
+    }
+
+    fn forget(&self, app: &AppHandle, article_id: i64) {
+        if let Err(error) = self.recordings.remove_bookmark(article_id) {
+            eprintln!("position not removed: {error}");
+        }
+        emit(app, BOOKMARKS_CHANGED, &self.bookmarks());
     }
 
     async fn recording(
@@ -207,6 +256,9 @@ impl Listening {
             };
             status.position = progress.position.as_secs_f64();
             status.duration = progress.duration.as_secs_f64();
+            if (status.position - session.bookmarked).abs() >= BOOKMARK_INTERVAL {
+                self.remember(&mut session);
+            }
         }
         self.announce(app, &session);
     }
@@ -241,12 +293,17 @@ async fn prepare(app: AppHandle, id: u64, article: Article, speed: VoiceSpeed) {
 
 fn play(app: &AppHandle, id: u64, article_id: i64, audio: Vec<u8>, controls: &Receiver<Control>) {
     let listening = app.state::<Listening>();
-    let ending = playback::play(audio, controls, |progress| {
+    let start = listening
+        .recordings
+        .bookmark(article_id)
+        .map_or(0.0, Bookmark::fraction);
+    let ending = playback::play(audio, start, controls, |progress| {
         listening.advance(app, id, progress);
     });
     match ending {
         Ok(Ending::Finished) => {
             if listening.finish(app, id) {
+                listening.forget(app, article_id);
                 tauri::async_runtime::block_on(mark_heard(app, article_id));
             }
         }

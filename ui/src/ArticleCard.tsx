@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { Article, Listening } from "./api";
+import type { Article, Bookmark, Listening } from "./api";
+import { BookmarkControls } from "./BookmarkControls";
 import { IconButton } from "./IconButton";
 import { ListeningControls } from "./ListeningControls";
 import { useText } from "./usePreferences";
@@ -10,13 +11,15 @@ const EXIT_MS = 160;
 interface Props {
   article: Article;
   listening: Listening | null;
+  bookmark: Bookmark | null;
   failureCode: string | null;
   onDismiss: (id: number) => void;
-  onListen: (id: number) => void;
+  onListen: (id: number, fromStart?: boolean) => void;
   onOpen: (id: number) => void;
 }
 
-export function ArticleCard({ article, listening, failureCode, onDismiss, onListen, onOpen }: Props) {
+export function ArticleCard(props: Props) {
+  const { article, listening, bookmark, failureCode, onDismiss, onListen, onOpen } = props;
   const { t, date, error } = useText();
   const card = useRef<HTMLElement>(null);
   const start = useRef<number | null>(null);
@@ -89,9 +92,17 @@ export function ArticleCard({ article, listening, failureCode, onDismiss, onList
           {error(failureCode)}
         </p>
       )}
-      {listening ? (
-        <ListeningControls listening={listening} onOpen={() => onOpen(article.id)} />
-      ) : (
+      {listening && <ListeningControls listening={listening} onOpen={() => onOpen(article.id)} />}
+      {!listening && bookmark && (
+        <BookmarkControls
+          bookmark={bookmark}
+          onDismiss={() => dismiss()}
+          onRestart={() => onListen(article.id, true)}
+          onResume={() => onListen(article.id)}
+          onOpen={() => onOpen(article.id)}
+        />
+      )}
+      {!listening && !bookmark && (
         <div className="card-footer">
           <span>{date(article.published_at)}</span>
           <IconButton icon="dismiss" label={t("news.dismiss")} onClick={() => dismiss()} />

@@ -3,6 +3,7 @@ mod assets;
 mod assistant;
 mod autostart;
 mod background;
+mod bookmark;
 mod bus;
 mod commands;
 mod listening;
@@ -51,6 +52,7 @@ fn main() {
             commands::remove_site,
             commands::appearance,
             commands::listening,
+            commands::bookmarks,
             commands::listen,
             commands::toggle_pause,
             commands::stop_listening,

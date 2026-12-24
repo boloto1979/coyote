@@ -5,6 +5,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::appearance::{self, Appearance};
+use crate::bookmark::Bookmark;
 use crate::listening::{Listening, Status};
 use crate::preferences::Preferences;
 use crate::{AppReader, autostart, news, preferences, sound, translation, window};
@@ -39,7 +40,7 @@ pub async fn open(
     app.opener()
         .open_url(article.link, None::<&str>)
         .map_err(|_| "open_failed".to_owned())?;
-    if listening.is_about(id) {
+    if listening.is_in_progress(id) {
         return Ok(());
     }
     reader.mark(id, ArticleState::Opened).map_err(code)?;
@@ -96,15 +97,25 @@ pub fn listening(listening: State<'_, Listening>) -> Option<Status> {
 }
 
 #[tauri::command]
+pub fn bookmarks(listening: State<'_, Listening>) -> Vec<Bookmark> {
+    listening.bookmarks()
+}
+
+#[tauri::command]
 pub fn listen(
     app: AppHandle,
     reader: State<'_, AppReader>,
     listening: State<'_, Listening>,
     id: i64,
+    from_start: bool,
 ) -> CommandResult<()> {
     let article = reader.article(id).map_err(code)?;
     let speed = reader.settings().map_err(code)?.voice_speed;
-    listening.start(&app, article, speed);
+    if from_start {
+        listening.restart(&app, article, speed);
+    } else {
+        listening.start(&app, article, speed);
+    }
     Ok(())
 }
 

@@ -1,11 +1,7 @@
 import { api, type Listening } from "./api";
+import { clock } from "./clock";
 import { IconButton } from "./IconButton";
 import { useText } from "./usePreferences";
-
-function clock(seconds: number): string {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
 
 interface Props {
   listening: Listening;

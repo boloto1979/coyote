@@ -1,0 +1,565 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Continuar de onde parou</title><style>@font-face{font-family:Figtree;font-weight:300 900;src:url(../../assets/fontes/figtree-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F}@font-face{font-family:Figtree;font-weight:300 900;src:url(../../assets/fontes/figtree-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}:root, .light {
+  --panel: #ececf2;
+  --card: #fff;
+  --field: #e1e2ec;
+  --text: #1c2042;
+  --muted: #5a5f7d;
+  --accent: #4b3f86;
+  --on-accent: #fff;
+  --switch: #4b3f86;
+  --line: rgb(28 32 66 / 0.1);
+  --off: #8589a3;
+  color-scheme: light;
+  font: 14px/1.4 "Figtree", system-ui, sans-serif;
+}
+
+.dark {
+  --panel: #161618;
+  --card: #232326;
+  --field: #3c3c40;
+  --text: #f5f5f6;
+  --muted: #b3b3b8;
+  --accent: #ffc65c;
+  --on-accent: #161618;
+  --switch: #c98a1b;
+  --line: rgb(255 255 255 / 0.1);
+  --off: #6b6b70;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+}
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 2px 0 14px;
+  background: var(--panel);
+  border-radius: 26px;
+  overflow: hidden;
+}
+
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding-right: 12px;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.heading {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-left: 6px;
+}
+
+.counter {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:disabled {
+  opacity: 0.5;
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+
+.icon-button {
+  flex: none;
+  padding: 10px;
+}
+
+.icon-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.icon-button:not(.primary) {
+  background: transparent;
+  color: var(--muted);
+}
+
+.icon-button:not(.primary):hover {
+  background: var(--field);
+  color: var(--text);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 1px 22px 0;
+  overflow: hidden scroll;
+  list-style: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+}
+
+.list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border: solid transparent;
+  border-width: 0 2px 0 2px;
+  border-radius: 999px;
+  background: var(--off) content-box;
+}
+
+.card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 10px 8px 16px;
+  border-radius: 18px;
+  background: var(--card);
+  touch-action: pan-y;
+}
+
+.settling {
+  transition:
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.card h2 {
+  padding-right: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.card-footer > span {
+  flex: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.failure {
+  margin-right: 6px;
+  font-size: 13px;
+}
+
+progress {
+  display: block;
+  width: calc(100% - 6px);
+  height: 4px;
+  margin: 8px 6px 2px 0;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--field);
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--field);
+}
+
+progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+progress:indeterminate {
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.4;
+  }
+}
+
+.settings {
+  gap: 14px;
+  padding: 4px 1px 16px 0;
+  mask-image: none;
+}
+
+.settings h2 {
+  padding: 0 16px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.group {
+  padding: 4px 0;
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 16px;
+  font-size: 15px;
+  line-height: 18px;
+  border-radius: 14px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row > span:first-child {
+  flex: 1;
+}
+
+.row:disabled,
+.row[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.row small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.row .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.row > .icon {
+  color: var(--muted);
+}
+
+.value {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 0 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--field);
+}
+
+.row[aria-expanded="true"] .field .icon {
+  transform: rotate(180deg);
+}
+
+.options {
+  display: grid;
+  margin: 2px 14px 8px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+
+input[type="radio"] {
+  accent-color: var(--switch);
+}
+
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--off);
+  cursor: inherit;
+}
+
+input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms ease-out;
+}
+
+input[role="switch"]:checked {
+  background: var(--switch);
+}
+
+input[role="switch"]:checked::before {
+  transform: translateX(18px);
+}
+
+input[type="range"] {
+  appearance: none;
+  width: 148px;
+  height: 20px;
+  background: transparent;
+  cursor: inherit;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--field) var(--filled));
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.site {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 14px;
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.site-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-body p {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.site-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  object-fit: contain;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+span.site-icon {
+  background: var(--field);
+}
+
+.notice {
+  flex: none;
+  margin-right: 11px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 13px;
+  text-align: left;
+}
+
+form {
+  flex: none;
+  margin-right: 11px;
+  display: flex;
+  gap: 8px;
+}
+
+form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.empty {
+  margin-right: 12px;
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settling,
+  input[role="switch"]::before {
+    transition: none;
+  }
+}
+html,body{height:auto;overflow:visible;background:#c9cad3;color:#1c2042}.board{display:flex;gap:56px;padding:48px;width:1384px}section{width:392px}.board h3{font-size:22px;font-weight:700;line-height:28px}.board section>p{font-size:15px;line-height:21px;min-height:42px;margin:6px 0 20px}.win{height:580px;color:var(--text);margin-bottom:32px}.panel{height:580px}</style></head><body><main class="board"><section><h3>Hoje</h3><p>Parou, perdeu: o cartão volta ao normal e Ouvir recomeça do zero.</p><div class="win light"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div><div class="win dark"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div></section><section><h3>A · Barra no cartão</h3><p>A barra fica onde parou. Continuar retoma; a seta volta ao início.</p><div class="win light"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><progress max="252" value="78"></progress><div class="card-footer"><span>1:18 de 4:12</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir do início"><svg width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v4.5h4.5"/><path d="M5.4 9.5A7.25 7.25 0 1 1 4.9 13.5"/></svg></button><button class="icon-button" title="Continuar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6v12l9-6z"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div><div class="win dark"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><progress max="252" value="78"></progress><div class="card-footer"><span>1:18 de 4:12</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir do início"><svg width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v4.5h4.5"/><path d="M5.4 9.5A7.25 7.25 0 1 1 4.9 13.5"/></svg></button><button class="icon-button" title="Continuar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6v12l9-6z"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div></section><section><h3>B · Só o tempo</h3><p>Cartão mais limpo: mostra quanto falta e troca o fone por continuar.</p><div class="win light"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><div class="card-footer"><span>22 dez · faltam 2:54</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Continuar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6v12l9-6z"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div><div class="win dark"><div class="panel"><header><div class="heading"><h1>Novidades</h1><span class="counter">8 para ver</span></div><button class="icon-button" title="Ajustes"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.46 5.58L10.55 3.02L13.45 3.02L13.54 5.58L15.45 6.37L17.33 4.62L19.38 6.67L17.63 8.55L18.42 10.46L20.98 10.55L20.98 13.45L18.42 13.54L17.63 15.45L19.38 17.33L17.33 19.38L15.45 17.63L13.54 18.42L13.45 20.98L10.55 20.98L10.46 18.42L8.55 17.63L6.67 19.38L4.62 17.33L6.37 15.45L5.58 13.54L3.02 13.45L3.02 10.55L5.58 10.46L6.37 8.55L4.62 6.67L6.67 4.62L8.55 6.37Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+</button></header><div class="list"><article class="card"><h2>Um parser pequeno que deixou nosso build três vezes mais rápido</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>O que aprendemos rodando SQLite em produção por cinco anos</h2><div class="card-footer"><span>22 dez · faltam 2:54</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Continuar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6v12l9-6z"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>A volta silenciosa do site pessoal</h2><div class="card-footer"><span>22 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Como criar um miniaplicativo que não atrapalha</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article><article class="card"><h2>Por que o seu cache mente para você</h2><div class="card-footer"><span>21 dez</span><button class="icon-button" title="Passar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+</button><button class="icon-button" title="Ouvir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="4" y="13.5" width="4" height="6.5" rx="1.75"/><rect x="16" y="13.5" width="4" height="6.5" rx="1.75"/></svg>
+</button><button class="icon-button" title="Abrir"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" style="display:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5h6v6M19.5 4.5L11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></svg>
+</button></div></article></div></div></div></section></main></body></html>

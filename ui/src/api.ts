@@ -28,6 +28,12 @@ export interface Listening {
   duration: number;
 }
 
+export interface Bookmark {
+  article_id: number;
+  position: number;
+  duration: number;
+}
+
 export interface ListeningFailure {
   article_id: number;
   code: string;
@@ -63,7 +69,8 @@ export const api = {
   removeSite: (id: number) => invoke<void>("remove_site", { id }),
   appearance: () => invoke<Appearance>("appearance"),
   listening: () => invoke<Listening | null>("listening"),
-  listen: (id: number) => invoke<void>("listen", { id }),
+  bookmarks: () => invoke<Bookmark[]>("bookmarks"),
+  listen: (id: number, fromStart = false) => invoke<void>("listen", { id, fromStart }),
   togglePause: () => invoke<void>("toggle_pause"),
   stopListening: () => invoke<void>("stop_listening"),
   preferences: () => invoke<Preferences>("preferences"),

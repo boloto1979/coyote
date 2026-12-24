@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { ArticleCard } from "./ArticleCard";
 import { IconButton } from "./IconButton";
+import { useBookmarks } from "./useBookmarks";
 import { useListening } from "./useListening";
 import { useLive } from "./useLive";
 import { useText } from "./usePreferences";
@@ -19,6 +20,7 @@ export function NewsView({ onSettings, onSites }: Props) {
   const articles = useLive(api.articles, report);
   const sites = useLive(api.sites, report);
   const { listening, failure } = useListening();
+  const bookmarks = useBookmarks(report);
   const broken = sites?.filter((site) => site.last_error).length ?? 0;
 
   useEffect(() => {
@@ -67,8 +69,9 @@ export function NewsView({ onSettings, onSites }: Props) {
               key={article.id}
               article={article}
               listening={listening?.article_id === article.id ? listening : null}
+              bookmark={bookmarks.find((mark) => mark.article_id === article.id) ?? null}
               failureCode={failure?.article_id === article.id ? failure.code : null}
-              onListen={(id) => void api.listen(id).catch(report)}
+              onListen={(id, fromStart) => void api.listen(id, fromStart).catch(report)}
               onDismiss={(id) => void api.dismiss(id).catch(report)}
               onOpen={(id) => void api.open(id).catch(report)}
             />

@@ -27,6 +27,7 @@ pub enum Ending {
 
 pub fn play(
     audio: Vec<u8>,
+    start: f64,
     controls: &Receiver<Control>,
     mut report: impl FnMut(Progress),
 ) -> Result<Ending, Box<dyn Error>> {
@@ -35,7 +36,16 @@ pub fn play(
     let mut device = DeviceSinkBuilder::open_default_sink()?;
     device.log_on_drop(false);
     let player = Player::connect_new(device.mixer());
-    player.append(source);
+    if start > 0.0 {
+        player.pause();
+        player.append(source);
+        if let Err(error) = player.try_seek(duration.mul_f64(start)) {
+            eprintln!("audio started from the beginning: {error}");
+        }
+        player.play();
+    } else {
+        player.append(source);
+    }
 
     while !player.empty() {
         report(Progress {
