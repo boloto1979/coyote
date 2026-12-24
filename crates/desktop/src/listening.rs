@@ -1,8 +1,11 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use app_core::{Article, ArticleState, FeedError, ListenError, Storyteller, VoiceSpeed, product};
+use app_core::{
+    Article, ArticleState, Error, FeedError, Journal, ListenError, Place, Storyteller, product,
+};
 use app_feeds::{Limits, WebArticles};
 use app_narrator::Claude;
 use app_voice::PiperVoice;
@@ -31,10 +34,11 @@ pub enum Phase {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Status {
-    article_id: i64,
-    phase: Phase,
-    position: f64,
-    duration: f64,
+    pub article_id: i64,
+    pub phase: Phase,
+    pub position: f64,
+    pub duration: f64,
+    pub journal: Option<Place>,
 }
 
 impl Status {
@@ -43,10 +47,45 @@ impl Status {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowPlaying {
+    pub article_id: i64,
+    pub phase: Phase,
+    pub has_next: bool,
+}
+
 #[derive(Clone, Serialize)]
 struct Failure {
     article_id: i64,
     code: String,
+}
+
+struct Preload {
+    article_id: i64,
+    task: JoinHandle<()>,
+}
+
+impl Preload {
+    fn start(app: &AppHandle, article_id: i64) -> Self {
+        let app = app.clone();
+        let task = tauri::async_runtime::spawn(async move {
+            let listening = app.state::<Listening>();
+            if let Err(error) = listening.recording(&app, article_id).await {
+                eprintln!("next article not prepared: {error}");
+                if matches!(&error, Error::Assistant(reason) if reason.is_lasting()) {
+                    listening.discard(&app, article_id);
+                    report_failure(&app, article_id, &error);
+                }
+            }
+        });
+        Self { article_id, task }
+    }
+}
+
+impl Drop for Preload {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 #[derive(Default)]
@@ -56,10 +95,12 @@ struct Session {
     task: Option<JoinHandle<()>>,
     controls: Option<Sender<Control>>,
     bookmarked: f64,
+    journal: Option<Journal>,
+    preload: Option<Preload>,
 }
 
 impl Session {
-    fn end(&mut self) {
+    fn interrupt(&mut self) {
         self.id += 1;
         self.status = None;
         self.bookmarked = 0.0;
@@ -70,13 +111,36 @@ impl Session {
             let _ = controls.send(Control::Stop);
         }
     }
+
+    fn end(&mut self) {
+        self.interrupt();
+        self.journal = None;
+        self.preload = None;
+    }
+
+    fn upcoming(&self) -> Option<i64> {
+        self.journal.as_ref().and_then(Journal::upcoming)
+    }
+
+    fn advance_journal(&mut self) -> Option<i64> {
+        self.journal.as_mut().and_then(Journal::advance)
+    }
+
+    fn now_playing(&self) -> Option<NowPlaying> {
+        self.status.as_ref().map(|status| NowPlaying {
+            article_id: status.article_id,
+            phase: status.phase,
+            has_next: self.upcoming().is_some(),
+        })
+    }
 }
 
 pub struct Listening {
     storyteller: Storyteller<WebArticles, Claude, PiperVoice>,
     recordings: Recordings,
+    preparation: tokio::sync::Mutex<()>,
     session: Mutex<Session>,
-    speaking: watch::Sender<bool>,
+    now_playing: watch::Sender<Option<NowPlaying>>,
 }
 
 impl Listening {
@@ -88,8 +152,9 @@ impl Listening {
                 PiperVoice::new(voice_dir()),
             ),
             recordings,
+            preparation: tokio::sync::Mutex::default(),
             session: Mutex::default(),
-            speaking: watch::Sender::new(false),
+            now_playing: watch::Sender::new(None),
         })
     }
 
@@ -97,8 +162,12 @@ impl Listening {
         self.session().status.clone()
     }
 
-    pub fn speaking(&self) -> watch::Receiver<bool> {
-        self.speaking.subscribe()
+    pub fn now_playing(&self) -> watch::Receiver<Option<NowPlaying>> {
+        self.now_playing.subscribe()
+    }
+
+    pub fn is_speaking(&self) -> bool {
+        speaks(*self.now_playing.borrow())
     }
 
     pub fn is_in_progress(&self, article_id: i64) -> bool {
@@ -114,64 +183,130 @@ impl Listening {
         self.recordings.bookmarks()
     }
 
-    pub fn start(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
-        self.stop(app);
-        self.begin(app, article, speed);
-    }
-
-    pub fn restart(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
-        self.stop(app);
-        self.forget(app, article.id);
-        self.begin(app, article, speed);
-    }
-
-    fn begin(&self, app: &AppHandle, article: Article, speed: VoiceSpeed) {
+    pub fn start(&self, app: &AppHandle, article_id: i64, from_start: bool) {
         let mut session = self.session();
-        session.end();
-        session.status = Some(Status {
-            article_id: article.id,
-            phase: Phase::Preparing,
-            position: 0.0,
-            duration: 0.0,
-        });
-        self.announce(app, &session);
-        session.task = Some(tauri::async_runtime::spawn(prepare(
-            app.clone(),
-            session.id,
-            article,
-            speed,
-        )));
+        self.remember(&mut session);
+        if from_start {
+            self.forget(article_id);
+        }
+        if let Some(journal) = &mut session.journal {
+            journal.play_now(article_id);
+        }
+        self.play(app, &mut session, article_id);
+        self.announce_bookmarks(app);
     }
 
-    pub fn toggle_pause(&self) {
+    pub fn start_journal(&self, app: &AppHandle, article_ids: impl IntoIterator<Item = i64>) {
+        let mut session = self.session();
+        self.remember(&mut session);
+        session.end();
+        let journal = Journal::new(article_ids);
+        let first = journal.current();
+        session.journal = Some(journal);
+        self.play_or_end(app, &mut session, first);
+        self.announce_bookmarks(app);
+    }
+
+    pub fn skip(&self, app: &AppHandle) {
+        let mut session = self.session();
+        if session.journal.is_none() {
+            return;
+        }
+        self.remember(&mut session);
+        let next = session.advance_journal();
+        self.play_or_end(app, &mut session, next);
+        self.announce_bookmarks(app);
+    }
+
+    pub fn control(&self, control: Control) {
         if let Some(controls) = &self.session().controls {
-            let _ = controls.send(Control::TogglePause);
+            let _ = controls.send(control);
         }
     }
 
     pub fn stop(&self, app: &AppHandle) {
-        self.stop_when(app, |_| true);
+        let mut session = self.session();
+        if session.status.is_some() {
+            self.remember(&mut session);
+            self.play_or_end(app, &mut session, None);
+            self.announce_bookmarks(app);
+        }
     }
 
     pub fn follow_list(&self, app: &AppHandle, articles: &[Article], recoverable: Option<i64>) {
-        self.stop_when(app, |status| {
-            articles
-                .iter()
-                .all(|article| article.id != status.article_id)
-        });
-        let listed = articles.iter().map(|article| article.id);
-        if let Err(error) = self.recordings.keep_only(listed.chain(recoverable)) {
+        let listed: HashSet<_> = articles.iter().map(|article| article.id).collect();
+        self.leave_unlisted(app, &listed);
+        if let Err(error) = self
+            .recordings
+            .keep_only(listed.into_iter().chain(recoverable))
+        {
             eprintln!("old recordings not removed: {error}");
         }
     }
 
-    fn stop_when(&self, app: &AppHandle, condition: impl FnOnce(&Status) -> bool) {
+    fn leave_unlisted(&self, app: &AppHandle, listed: &HashSet<i64>) {
         let mut session = self.session();
-        if session.status.as_ref().is_some_and(condition) {
+        let Some(current) = session.status.as_ref().map(|status| status.article_id) else {
+            return;
+        };
+        if let Some(journal) = &mut session.journal {
+            journal.keep_only(listed);
+        }
+        if listed.contains(&current) {
+            self.announce(app, &mut session);
+        } else {
             self.remember(&mut session);
+            let next = session.journal.as_ref().and_then(Journal::current);
+            self.play_or_end(app, &mut session, next);
+            self.announce_bookmarks(app);
+        }
+    }
+
+    fn discard(&self, app: &AppHandle, article_id: i64) {
+        let mut session = self.session();
+        if session.upcoming() != Some(article_id) {
+            return;
+        }
+        if let Some(journal) = &mut session.journal {
+            journal.discard(article_id);
+        }
+        self.announce(app, &mut session);
+    }
+
+    fn play_or_end(&self, app: &AppHandle, session: &mut Session, article_id: Option<i64>) {
+        if let Some(article_id) = article_id {
+            self.play(app, session, article_id);
+        } else {
             session.end();
-            emit(app, BOOKMARKS_CHANGED, &self.bookmarks());
-            self.announce(app, &session);
+            self.announce(app, session);
+        }
+    }
+
+    fn play(&self, app: &AppHandle, session: &mut Session, article_id: i64) {
+        session.interrupt();
+        session
+            .preload
+            .take_if(|preload| preload.article_id != article_id);
+        session.status = Some(Status {
+            article_id,
+            phase: Phase::Preparing,
+            position: 0.0,
+            duration: 0.0,
+            journal: None,
+        });
+        self.announce(app, session);
+        session.task = Some(tauri::async_runtime::spawn(prepare(
+            app.clone(),
+            session.id,
+            article_id,
+        )));
+    }
+
+    fn preload_upcoming(app: &AppHandle, session: &mut Session) {
+        let upcoming = session.upcoming();
+        let preloaded = session.preload.as_ref().map(|preload| preload.article_id);
+        if preloaded != upcoming {
+            session.preload = upcoming.map(|article_id| Preload::start(app, article_id));
         }
     }
 
@@ -187,22 +322,25 @@ impl Listening {
         }
     }
 
-    fn forget(&self, app: &AppHandle, article_id: i64) {
+    fn forget(&self, article_id: i64) {
         if let Err(error) = self.recordings.remove_bookmark(article_id) {
             eprintln!("position not removed: {error}");
         }
+    }
+
+    fn announce_bookmarks(&self, app: &AppHandle) {
         emit(app, BOOKMARKS_CHANGED, &self.bookmarks());
     }
 
-    async fn recording(
-        &self,
-        article: &Article,
-        speed: VoiceSpeed,
-    ) -> Result<Vec<u8>, ListenError> {
+    async fn recording(&self, app: &AppHandle, article_id: i64) -> Result<Vec<u8>, Error> {
+        let _turn = self.preparation.lock().await;
+        let reader = app.state::<AppReader>();
+        let article = reader.article(article_id)?;
+        let speed = reader.settings()?.voice_speed;
         if let Some(audio) = self.recordings.audio(article.id, speed) {
             return Ok(audio);
         }
-        let script = self.script(article).await?;
+        let script = self.script(&article).await?;
         let audio = self.storyteller.speak(&script, speed).await?;
         if let Err(error) = self.recordings.save_audio(article.id, speed, &audio) {
             eprintln!("recording not saved: {error}");
@@ -224,13 +362,14 @@ impl Listening {
         Ok(script)
     }
 
-    fn announce(&self, app: &AppHandle, session: &Session) {
-        let speaking = session
-            .status
-            .as_ref()
-            .is_some_and(|status| status.phase == Phase::Playing);
-        self.speaking
-            .send_if_modified(|current| std::mem::replace(current, speaking) != speaking);
+    fn announce(&self, app: &AppHandle, session: &mut Session) {
+        let place = session.journal.as_ref().map(Journal::place);
+        if let Some(status) = &mut session.status {
+            status.journal = place;
+        }
+        let now_playing = session.now_playing();
+        self.now_playing
+            .send_if_modified(|current| std::mem::replace(current, now_playing) != now_playing);
         emit(app, CHANGED, &session.status);
     }
 
@@ -260,15 +399,18 @@ impl Listening {
                 self.remember(&mut session);
             }
         }
-        self.announce(app, &session);
+        if !progress.paused {
+            Self::preload_upcoming(app, &mut session);
+        }
+        self.announce(app, &mut session);
     }
 
-    fn finish(&self, app: &AppHandle, id: u64) -> bool {
+    fn finish(&self, app: &AppHandle, id: u64, goes_on: bool) -> bool {
         let mut session = self.session();
         let current = session.id == id;
         if current {
-            session.end();
-            self.announce(app, &session);
+            let next = session.advance_journal().filter(|_| goes_on);
+            self.play_or_end(app, &mut session, next);
         }
         current
     }
@@ -278,16 +420,16 @@ impl Listening {
     }
 }
 
-async fn prepare(app: AppHandle, id: u64, article: Article, speed: VoiceSpeed) {
+async fn prepare(app: AppHandle, id: u64, article_id: i64) {
     let listening = app.state::<Listening>();
-    match listening.recording(&article, speed).await {
+    match listening.recording(&app, article_id).await {
         Ok(audio) => {
             if let Some(controls) = listening.attach(id) {
                 let app = app.clone();
-                std::thread::spawn(move || play(&app, id, article.id, audio, &controls));
+                std::thread::spawn(move || play(&app, id, article_id, audio, &controls));
             }
         }
-        Err(error) => fail(&app, id, article.id, &error),
+        Err(error) => fail(&app, id, article_id, &error),
     }
 }
 
@@ -302,8 +444,9 @@ fn play(app: &AppHandle, id: u64, article_id: i64, audio: Vec<u8>, controls: &Re
     });
     match ending {
         Ok(Ending::Finished) => {
-            if listening.finish(app, id) {
-                listening.forget(app, article_id);
+            if listening.finish(app, id, true) {
+                listening.forget(article_id);
+                listening.announce_bookmarks(app);
                 tauri::async_runtime::block_on(mark_heard(app, article_id));
             }
         }
@@ -312,7 +455,7 @@ fn play(app: &AppHandle, id: u64, article_id: i64, audio: Vec<u8>, controls: &Re
             app,
             id,
             article_id,
-            &ListenError::Playback(error.to_string()),
+            &ListenError::Playback(error.to_string()).into(),
         ),
     }
 }
@@ -330,15 +473,24 @@ async fn mark_heard(app: &AppHandle, article_id: i64) {
     }
 }
 
-fn fail(app: &AppHandle, id: u64, article_id: i64, error: &ListenError) {
+fn fail(app: &AppHandle, id: u64, article_id: i64, error: &Error) {
     eprintln!("listening failed: {error}");
-    if app.state::<Listening>().finish(app, id) {
-        let failure = Failure {
-            article_id,
-            code: error.to_code(),
-        };
-        emit(app, FAILED, &failure);
+    let goes_on = !error.affects_every_article();
+    if app.state::<Listening>().finish(app, id, goes_on) {
+        report_failure(app, article_id, error);
     }
+}
+
+fn report_failure(app: &AppHandle, article_id: i64, error: &Error) {
+    let failure = Failure {
+        article_id,
+        code: error.to_code(),
+    };
+    emit(app, FAILED, &failure);
+}
+
+pub fn speaks(now_playing: Option<NowPlaying>) -> bool {
+    now_playing.is_some_and(|playing| playing.phase == Phase::Playing)
 }
 
 fn emit(app: &AppHandle, event: &str, payload: &(impl Serialize + Clone)) {

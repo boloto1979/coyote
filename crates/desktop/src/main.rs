@@ -8,6 +8,7 @@ mod bus;
 mod commands;
 mod dismissal;
 mod listening;
+mod media_player;
 mod news;
 mod notification;
 mod playback;
@@ -57,6 +58,8 @@ fn main() {
             commands::listening,
             commands::bookmarks,
             commands::listen,
+            commands::listen_all,
+            commands::skip,
             commands::toggle_pause,
             commands::stop_listening,
             commands::preferences,
@@ -114,6 +117,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(error) => eprintln!("bus unavailable: {error}"),
     }
+    media_player::start(app.clone());
     appearance::watch(app.clone());
     background::start(app.clone());
     translation::start(app);

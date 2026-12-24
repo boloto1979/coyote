@@ -76,6 +76,14 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn affects_every_article(&self) -> bool {
+        match self {
+            Self::Store(_) => true,
+            Self::Assistant(error) => error.affects_every_article(),
+            Self::Feed(_) | Self::DuplicateSite | Self::NotFound => false,
+        }
+    }
+
     pub fn to_code(&self) -> String {
         match self {
             Self::Feed(error) => error.to_code(),

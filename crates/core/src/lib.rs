@@ -1,6 +1,7 @@
 pub mod day;
 pub mod edition;
 pub mod error;
+pub mod journal;
 pub mod listen;
 pub mod model;
 pub mod ports;
@@ -12,6 +13,7 @@ pub mod translate;
 
 pub use day::EditionDay;
 pub use error::{Error, FeedError, StoreError};
+pub use journal::{Journal, Place};
 pub use listen::{ArticleSource, ListenError, Narrator, Storyteller, Voice};
 pub use model::{Article, ArticleState, FeedEntry, FetchedFeed, NewArticle, NewSite, Site};
 pub use ports::{FeedSource, Repository};

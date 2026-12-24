@@ -35,6 +35,25 @@ pub enum ListenError {
 }
 
 impl ListenError {
+    pub fn affects_every_article(&self) -> bool {
+        matches!(
+            self,
+            Self::NarratorMissing
+                | Self::NarratorLogin
+                | Self::NarratorLimit
+                | Self::VoiceMissing
+                | Self::Playback(_)
+        )
+    }
+
+    pub fn is_lasting(&self) -> bool {
+        match self {
+            Self::Blocked | Self::NoText => true,
+            Self::Page(error) => !error.is_connectivity(),
+            _ => false,
+        }
+    }
+
     pub fn to_code(&self) -> String {
         match self {
             Self::Blocked => "blocked".into(),

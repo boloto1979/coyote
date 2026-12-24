@@ -9,6 +9,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 pub enum Control {
     TogglePause,
+    Pause,
+    Resume,
     Stop,
 }
 
@@ -54,8 +56,9 @@ pub fn play(
             duration,
         });
         match controls.recv_timeout(PROGRESS_INTERVAL) {
+            Ok(Control::Resume) => player.play(),
             Ok(Control::TogglePause) if player.is_paused() => player.play(),
-            Ok(Control::TogglePause) => player.pause(),
+            Ok(Control::Pause | Control::TogglePause) => player.pause(),
             Ok(Control::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(Ending::Stopped),
             Err(RecvTimeoutError::Timeout) => {}
         }

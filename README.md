@@ -35,6 +35,7 @@ no infinite scroll.
 
 - 🌅 **One edition a day.** The day starts at 5 a.m., with a single notification and at most 10, 20 or 30 stories, shared fairly between your sites.
 - 🎧 **Listen to the whole article.** Coyote translates it to Brazilian Portuguese and reads all of it, without summarizing. The voice runs on your computer, at the speed you choose. Stop halfway and pick up where you left off.
+- 📻 **Morning journal.** Listen to all plays the whole list in order, and prepares the next story while the current one plays. Pause, skip and stop from the bar or the media keys.
 - 🌍 **Translated headlines.** Optional, and the original title is one hover away.
 - 🐺 **Lives in the panel.** A native applet on COSMIC and a tray icon elsewhere: click to open, click outside to close. The icon changes when there is news, and on COSMIC small bars move while an article is being read.
 - 📡 **RSS and Atom.** Paste a site's address and Coyote looks for the feed.
@@ -137,7 +138,7 @@ file on your computer. It connects to:
 
 - **your sites**, to read their feeds, icons and the articles you listen to;
 - **Claude**, only if you use it: the text of an article when you press Listen,
-  and the headlines when Translate titles is on.
+  the text of each story in turn when you press Listen to all, and the headlines when Translate titles is on.
 
 ## Architecture
 

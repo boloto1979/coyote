@@ -3,6 +3,7 @@ import type { Article, Bookmark, Listening } from "./api";
 import { BookmarkControls } from "./BookmarkControls";
 import { IconButton } from "./IconButton";
 import { ListeningControls } from "./ListeningControls";
+import { NowPlayingControls } from "./NowPlayingControls";
 import { useText } from "./usePreferences";
 
 const DISMISS_DISTANCE = 110;
@@ -92,7 +93,16 @@ export function ArticleCard(props: Props) {
           {error(failureCode)}
         </p>
       )}
-      {listening && <ListeningControls listening={listening} onOpen={() => onOpen(article.id)} />}
+      {listening?.journal && (
+        <NowPlayingControls
+          phase={listening.phase}
+          onDismiss={() => dismiss()}
+          onOpen={() => onOpen(article.id)}
+        />
+      )}
+      {listening && !listening.journal && (
+        <ListeningControls listening={listening} onOpen={() => onOpen(article.id)} />
+      )}
       {!listening && bookmark && (
         <BookmarkControls
           bookmark={bookmark}

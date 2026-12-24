@@ -5,7 +5,7 @@ use tokio::sync::watch;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, connection, fdo, interface};
 
-use crate::listening::Listening;
+use crate::listening::{self, Listening, NowPlaying};
 use crate::{AppReader, news, window};
 
 const PATH: &str = "/io/github/boloto1979/Coyote";
@@ -38,7 +38,7 @@ impl ReaderService {
     }
 
     fn speaking(&self) -> bool {
-        *self.app.state::<Listening>().speaking().borrow()
+        self.app.state::<Listening>().is_speaking()
     }
 
     #[zbus(signal)]
@@ -63,14 +63,21 @@ pub fn serve(app: &AppHandle) -> zbus::Result<BusHandle> {
             .build()
             .await
     })?;
-    let speaking = app.state::<Listening>().speaking();
-    tauri::async_runtime::spawn(forward_speaking(connection.clone(), speaking));
+    let now_playing = app.state::<Listening>().now_playing();
+    tauri::async_runtime::spawn(forward_speaking(connection.clone(), now_playing));
     Ok(BusHandle(connection))
 }
 
-async fn forward_speaking(connection: Connection, mut speaking: watch::Receiver<bool>) {
-    while speaking.changed().await.is_ok() {
-        let current = *speaking.borrow_and_update();
+async fn forward_speaking(
+    connection: Connection,
+    mut now_playing: watch::Receiver<Option<NowPlaying>>,
+) {
+    let mut speaking = false;
+    while now_playing.changed().await.is_ok() {
+        let current = listening::speaks(*now_playing.borrow_and_update());
+        if std::mem::replace(&mut speaking, current) == current {
+            continue;
+        }
         if let Err(error) = emit_speaking(&connection, current).await {
             eprintln!("speaking not announced: {error}");
         }

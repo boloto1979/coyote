@@ -21,11 +21,17 @@ export interface Appearance {
   dark: boolean;
 }
 
+export interface Place {
+  current: number;
+  total: number;
+}
+
 export interface Listening {
   article_id: number;
   phase: "preparing" | "playing" | "paused";
   position: number;
   duration: number;
+  journal: Place | null;
 }
 
 export interface Bookmark {
@@ -72,6 +78,8 @@ export const api = {
   listening: () => invoke<Listening | null>("listening"),
   bookmarks: () => invoke<Bookmark[]>("bookmarks"),
   listen: (id: number, fromStart = false) => invoke<void>("listen", { id, fromStart }),
+  listenAll: () => invoke<void>("listen_all"),
+  skip: () => invoke<void>("skip"),
   togglePause: () => invoke<void>("toggle_pause"),
   stopListening: () => invoke<void>("stop_listening"),
   preferences: () => invoke<Preferences>("preferences"),

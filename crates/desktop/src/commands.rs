@@ -10,6 +10,7 @@ use crate::appearance::{self, Appearance};
 use crate::bookmark::Bookmark;
 use crate::dismissal::{LastDismissed, UNDO_WINDOW};
 use crate::listening::{Listening, Status};
+use crate::playback::Control;
 use crate::preferences::Preferences;
 use crate::{AppReader, autostart, news, preferences, sound, translation, window};
 
@@ -138,18 +139,29 @@ pub fn listen(
     from_start: bool,
 ) -> CommandResult<()> {
     let article = reader.article(id).map_err(code)?;
-    let speed = reader.settings().map_err(code)?.voice_speed;
-    if from_start {
-        listening.restart(&app, article, speed);
-    } else {
-        listening.start(&app, article, speed);
-    }
+    listening.start(&app, article.id, from_start);
     Ok(())
 }
 
 #[tauri::command]
+pub fn listen_all(
+    app: AppHandle,
+    reader: State<'_, AppReader>,
+    listening: State<'_, Listening>,
+) -> CommandResult<()> {
+    let articles = reader.unread().map_err(code)?;
+    listening.start_journal(&app, articles.into_iter().map(|article| article.id));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn skip(app: AppHandle, listening: State<'_, Listening>) {
+    listening.skip(&app);
+}
+
+#[tauri::command]
 pub fn toggle_pause(listening: State<'_, Listening>) {
-    listening.toggle_pause();
+    listening.control(Control::TogglePause);
 }
 
 #[tauri::command]

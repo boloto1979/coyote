@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use app_core::{ArticleSource, ListenError, Narrator, Storyteller, Voice, VoiceSpeed};
+use app_core::{ArticleSource, FeedError, ListenError, Narrator, Storyteller, Voice, VoiceSpeed};
 
 struct Page(Result<String, ListenError>);
 struct Echo;
@@ -28,6 +28,17 @@ async fn long_text_is_cut_on_character_boundary() {
     let teller = Storyteller::new(Page(Ok("é".repeat(50_000))), Echo, Echo);
     let script = teller.script("t", "l").await.unwrap();
     assert_eq!(script.matches('é').count(), 40_000);
+}
+
+#[test]
+fn only_problems_of_the_page_itself_are_lasting() {
+    let page = |error| ListenError::Page(error).is_lasting();
+    assert!(ListenError::Blocked.is_lasting());
+    assert!(ListenError::NoText.is_lasting());
+    assert!(page(FeedError::Status(404)));
+    assert!(!page(FeedError::Timeout));
+    assert!(!page(FeedError::Unreachable));
+    assert!(!ListenError::NarratorLimit.is_lasting());
 }
 
 #[tokio::test]
